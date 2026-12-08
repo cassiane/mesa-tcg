@@ -342,7 +342,36 @@ const isBasic=d=>d.kind==='pokemon'&&(d.stage||'Basic')==='Basic'&&!d.evolvesFro
 const bfhOK=(P,d)=>{const r=benchFromHand(d);return!!r&&(!r.req||inplay(P).some(s=>r.req==='mega'?SD(s).mega:SD(s).ex))};
 const bfhNeed=d=>{const r=benchFromHand(d);return r&&r.req?(r.req==='mega'?'um Pokémon Mega ex':'um Pokémon ex')+' em jogo':''};
 function benchByAbility(P,c){take(P.hand,c);P.bench.push(newSlot(c));log(`${P.name} usou ${D(c).ability.name} e colocou ${c.name} no Banco.`)}
-const maxHP=s=>+SD(s).hp||60;
+/* ---------- efeitos contínuos (Habilidades passivas e Ferramentas) ----------
+   Ex.: Latias ex "Your Basic Pokémon in play have no Retreat Cost", Float Stone, Hero's Cape, Maximum Belt. */
+const PASS_RULES=[
+ // recuo
+ [/^(?:your|seus) (basic |active |)pokemon (?:(?:basicos?|ativos?) )?(?:in play |em jogo )?(?:have|has|nao tem|nao tem nenhum) no retreat cost|^your (basic |active |)pokemon (?:in play )?(?:have|has) no retreat cost/,m=>({stat:'retreat',set:0,scope:m[1]?m[1].trim():'all'})],
+ [/^seus pokemon (basicos|ativos?)? ?(?:em jogo )?nao tem custo de recuo/,m=>({stat:'retreat',set:0,scope:/basic/.test(m[1]||'')?'basic':/ativ/.test(m[1]||'')?'active':'all'})],
+ [/^(?:this pokemon|este pokemon) (?:has no retreat cost|nao tem custo de recuo)/,()=>({stat:'retreat',set:0,scope:'self'})],
+ [/^the (basic )?pokemon this card is attached to has no retreat cost|^o pokemon (basico )?ao qual esta carta esta ligada nao tem custo de recuo/,m=>({stat:'retreat',set:0,scope:m[1]?'selfBasic':'self'})],
+ [/^the retreat cost of the pokemon this card is attached to is (?:\{c\}|(\d+)(?: \{c\})?) less|^the pokemon this card is attached to has a retreat cost of (\d+) less/,m=>({stat:'retreat',add:-(+(m[1]||m[2])||1),scope:'self'})],
+ // PS
+ [/^the (basic )?pokemon this card is attached to gets \+(\d+) hp|^o pokemon (basico )?ao qual esta carta esta ligada recebe \+(\d+) (?:de )?ps/,m=>({stat:'hp',add:+(m[2]||m[4]),scope:(m[1]||m[3])?'selfBasic':'self'})],
+ [/^(?:this pokemon|este pokemon) gets \+(\d+) hp/,m=>({stat:'hp',add:+m[1],scope:'self'})],
+ [/^your (basic )?pokemon (?:in play )?get \+(\d+) hp/,m=>({stat:'hp',add:+m[2],scope:m[1]?'basic':'all'})],
+ // dano causado / recebido
+ [/^(?:the )?attacks used by (?:the pokemon this card is attached to|this pokemon) do (\d+) more damage to your opponent's active pokemon( ex)?(?: \(before applying weakness and resistance\))?$/,m=>({stat:'dmgOut',add:+m[1],scope:'self',vsEx:!!m[2]})],
+ [/^(?:the pokemon this card is attached to|this pokemon) takes (\d+) less damage from attacks(?: from your opponent's pokemon)?(?: \(after applying weakness and resistance\))?$/,m=>({stat:'dmgIn',add:-m[1],scope:'self'})],
+];
+const PASSC=new Map();
+function passiveOf(text){text=String(text||'');if(PASSC.has(text))return PASSC.get(text);const out=[];
+ for(const raw of strip(text).replace(/\s+/g,' ').replace(/’/g,"'").split(/(?<=\.)\s+/)){const t=raw.replace(/\.$/,'').trim();for(const[r,f]of PASS_RULES){const m=t.match(r);if(m){out.push(f(m));break}}}
+ PASSC.set(text,out);return out}
+const ownerOf=s=>S.p&&S.p.find(P=>P.active===s||P.bench.includes(s));
+/* todos os efeitos contínuos que valem para este Pokémon em jogo, com a carta de origem */
+function modsOf(s){const P=ownerOf(s),out=[];if(!P)return out;const basic=isBasic(SD(s));
+ const ok=(sc,self)=>sc==='all'||(sc==='self'&&self)||(sc==='selfBasic'&&self&&basic)||(sc==='basic'&&basic)||(sc==='active'&&s===P.active);
+ for(const x of inplay(P)){const ab=SD(x).ability;if(!ab)continue;for(const m of passiveOf(ab.text))if(ok(m.scope,x===s))out.push({...m,src:`${ab.name} (${top(x).name})`})}
+ for(const t of s.tools)for(const m of passiveOf(D(t).text))if(ok(m.scope,true))out.push({...m,src:t.name});
+ return out}
+const isPassive=ab=>!!(ab&&passiveOf(ab.text).length);
+const maxHP=s=>(+SD(s).hp||60)+modsOf(s).filter(m=>m.stat==='hp').reduce((a,m)=>a+m.add,0);
 const eL=s=>s.energy.map(c=>D(c).provides||'C');
 const costArr=c=>String(c||'').toUpperCase().replace(/[^GRWLPFDMNC]/g,'').split('').filter(Boolean);
 function canPay(have,cost){const pool=[...have];let col=0;for(const t of costArr(cost)){if(t==='C'){col++;continue}const i=pool.indexOf(t);if(i<0)return false;pool.splice(i,1)}return pool.length>=col}
@@ -372,7 +401,8 @@ function detailHTML(c,s){const d=D(c);let h=d.imgL||d.img?`<img class="big" src=
  if(d.kind==='pokemon'){h+=`<p>${stagePT(d)}${d.evolvesFrom?' · evolui de '+esc(d.evolvesFrom):''} · ${pip(d.type||'C')} ${esc((TY[d.type]||TY.C)[0])} · <b>${esc(d.hp)} PS</b>${d.mega?' · Mega ex (3 Prêmios)':d.ex?' · ex (2 Prêmios)':''}</p>`;
   if(d.ability&&d.ability.name)h+=`<div class="ab"><b>Habilidade: ${esc(d.ability.name)}</b><p>${esc(d.ability.text)}</p></div>`;
   for(const a of d.attacks||[])h+=`<div class="atk"><span>${pips(a.cost)}</span><b>${esc(a.name)}</b><span class="dmg">${esc(a.dmg)}</span>${a.text?`<p>${esc(a.text)}</p>`:''}</div>`;
-  h+=`<p class="meta">Fraqueza: ${d.weakness?pip(d.weakness)+' ×2':'—'} · Resistência: ${d.resistance?pip(d.resistance)+' −30':'—'} · Recuo: ${esc(d.retreat??1)}</p>`}
+  h+=`<p class="meta">Fraqueza: ${d.weakness?pip(d.weakness)+' ×2':'—'} · Resistência: ${d.resistance?pip(d.resistance)+' −30':'—'} · Recuo: ${s&&retreatCost(s)!==(+(d.retreat??1)||0)?`<b>${retreatCost(s)}</b> <s>${esc(d.retreat??1)}</s>`:esc(d.retreat??1)}</p>`;
+  if(s){const ms=modsOf(s).filter((m,i,a)=>a.findIndex(o=>o.src===m.src&&o.stat===m.stat)===i);if(ms.length)h+=`<div class="ab"><b>Efeitos ativos neste Pokémon</b>${ms.map(m=>`<p>${esc(m.src)}: ${m.stat==='retreat'?(m.set===0?'sem custo de recuo':`recuo ${m.add}`):m.stat==='hp'?`+${m.add} PS`:m.stat==='dmgOut'?`+${m.add} de dano${m.vsEx?' em Pokémon ex':''}`:`${m.add} de dano recebido`}</p>`).join('')}</div>`}}
  else if(d.kind==='trainer')h+=`<p><b>${esc(SUBPT[d.sub]||'Item')}</b></p>${d.img?'':`<p>${esc(d.text)}</p>`}`+fxHint(d);
  else h+=`<p>${d.basic?'Energia básica':'Energia especial'} · fornece ${pip(d.provides||'C')}</p>${d.text&&!d.img?`<p>${esc(d.text)}</p>`:''}`;
  if(s){h+=`<p class="meta">Dano: ${s.dmg} · PS restantes: ${Math.max(0,maxHP(s)-s.dmg)} · Energias: ${s.energy.map(e=>esc(e.name)).join(', ')||'nenhuma'}${s.tools.length?' · Ferramenta: '+s.tools.map(t=>esc(t.name)).join(', '):''}${s.cards.length>1?' · Pilha: '+s.cards.map(x=>esc(x.name)).join(' → '):''}</p>`}
@@ -417,7 +447,7 @@ const evoTargets=(P,c)=>inplay(P).filter(s=>canEvo(s)&&D(c).evolvesFrom&&norm(to
 function baseOf(d){if(d.baseBasic)return d.baseBasic;const s1=Object.values(DB).find(x=>x.kind==='pokemon'&&norm(x.name)===norm(d.evolvesFrom));return s1?s1.evolvesFrom:''}
 function candyPairs(P){const out=[];for(const c of P.hand){const d=D(c);if(d.kind!=='pokemon'||d.stage!=='Stage 2')continue;const b=baseOf(d);if(!b)continue;for(const s of inplay(P))if(canEvo(s)&&s.cards.length===1&&norm(top(s).name)===norm(b))out.push({c,s})}return out}
 const dmgNum=a=>parseInt(a&&a.dmg)||0;
-function effDmg(att,def,a){let x=dmgNum(a);const ad=SD(att),dd=SD(def);if(x>0){if(dd.weakness&&dd.weakness===ad.type)x*=2;if(dd.resistance&&dd.resistance===ad.type)x=Math.max(0,x-30)}return x}
+function effDmg(att,def,a){return finalDmg(att,def,dmgNum(a)).x}
 function bestPay(d,have){let b=-1;for(const a of d.attacks||[])if(canPay(have,a.cost))b=Math.max(b,dmgNum(a)||1);return b}
 function helps(d,have,l){for(const a of d.attacks||[]){if(canPay(have,a.cost))continue;const pool=[...have];let colN=0,miss=[];
  for(const t of costArr(a.cost)){if(t==='C'){colN++;continue}const i=pool.indexOf(t);if(i>=0)pool.splice(i,1);else miss.push(t)}
@@ -581,15 +611,19 @@ async function useAbility(P,s){const ab=SD(s).ability;if(!ab||s.abil)return fals
 async function attack(P,i){const s=P.active,a=(SD(s).attacks||[])[i],O=other(P);if(!a||!O.active)return;
  let base=dmgNum(a);
  if(!P.bot&&/[+x×]/i.test(a.dmg||'')){const v=await askNumber(`Dano de ${a.name}`,base,a.text||'Informe o dano base (antes de Fraqueza).');if(v===null)return;base=v}
- const t=O.active;let x=base;const ad=SD(s),td=SD(t);let note='';
- if(x>0){if(td.weakness&&td.weakness===ad.type){x*=2;note=' (Fraqueza ×2)'}if(td.resistance&&td.resistance===ad.type){x=Math.max(0,x-30);note+=' (Resistência −30)'}}
+ const t=O.active;const{x,note}=finalDmg(s,t,base);
  t.dmg+=x;S.f.attacked=true;log(`${top(s).name} usou ${a.name}: ${x} de dano em ${top(t).name}${note}.`);render();
  await checkKOs();if(S.over)return;
  const afx=textFx(a.text);
  if(a.text&&afx.steps.length&&(afx.full||!P.bot)){await runSteps(P,afx.steps,a.name);render();await checkKOs();if(S.over)return}
  if(!P.bot&&a.text&&!afx.full){addPend(P,a.name,afx.rest.join('. ')||a.text);const v=await modal(`${a.name}`,`<p>${esc(a.text)}</p><p class="hint">${afx.steps.length?'Parte do efeito já foi aplicada; o resto não é automático.':'Efeitos extras do ataque não são automáticos.'} Se precisar, aplique-os com AÇÕES e depois encerre o turno.</p>`,[{label:'Encerrar turno',val:'end',cls:'red'},{label:'Aplicar efeitos antes',val:null,cls:'ghost'}],{lock:true});if(v!=='end'){render();return}}
  await endTurn()}
-const retreatCost=s=>+(SD(s).retreat??1)||0;
+const retreatCost=s=>{const ms=modsOf(s).filter(m=>m.stat==='retreat');if(ms.some(m=>m.set===0))return 0;return Math.max(0,(+(SD(s).retreat??1)||0)+ms.reduce((a,m)=>a+(m.add||0),0))};
+/* dano final: bônus do atacante antes de Fraqueza/Resistência, redução do defensor depois */
+function finalDmg(att,def,base){let x=base,note='';const ad=SD(att),dd=SD(def);if(x<=0)return{x:0,note};
+ for(const m of modsOf(att))if(m.stat==='dmgOut'&&(!m.vsEx||dd.ex)){x+=m.add;note+=` (+${m.add} ${m.src})`}
+ if(dd.weakness&&dd.weakness===ad.type){x*=2;note+=' (Fraqueza ×2)'}if(dd.resistance&&dd.resistance===ad.type){x=Math.max(0,x-30);note+=' (Resistência −30)'}
+ for(const m of modsOf(def))if(m.stat==='dmgIn'){x=Math.max(0,x+m.add);note+=` (${m.add} ${m.src})`}return{x,note}}
 async function retreat(P){const s=P.active,cost=retreatCost(s);
  const nb=await chooseSlot(P,P.bench,'Recuar para qual Pokémon?',x=>bestPay(SD(x),eL(x))*2+maxHP(x)/10-x.dmg/10,true);if(!nb)return false;
  if(cost){const pay=await chooseCards(P,s.energy,cost,cost,`Descarte ${cost} Energia(s) para recuar`,c=>-1,true);if(!pay)return false;for(const c of pay)P.discard.push(take(s.energy,c))}
@@ -744,7 +778,7 @@ async function dropAct(i,el){const P=S.p[0],c=P.hand[i];if(!c)return;const d=D(c
 async function slotAct(P,idx){const s=idx==='a'?P.active:P.bench[idx];if(!s)return;const mine=!P.bot,d=SD(s),can=mine&&myTurn()&&!S.f.attacked,b=[];
  if(mine&&idx==='a'){(d.attacks||[]).forEach((a,i)=>b.push({label:`Atacar: ${a.name}${a.dmg?' · '+a.dmg:''}`,val:'a'+i,cls:'red',dis:!can||S.turn===1||!canPay(eL(s),a.cost)}));
   b.push({label:`Recuar (custo ${retreatCost(s)})`,val:'ret',dis:!can||S.f.retreat||!P.bench.length||s.energy.length<retreatCost(s)})}
- if(mine&&d.ability&&d.ability.name&&!setupActive(d)&&!benchFromHand(d))b.push({label:`Habilidade: ${d.ability.name}`,val:'ab',dis:!can||s.abil});
+ if(mine&&d.ability&&d.ability.name&&!setupActive(d)&&!benchFromHand(d))b.push(isPassive(d.ability)?{label:`Habilidade: ${d.ability.name} (sempre ativa)`,val:'ab',dis:true}:{label:`Habilidade: ${d.ability.name}`,val:'ab',dis:!can||s.abil});
  b.push({label:'Fechar',val:null,cls:'ghost'});
  const v=await modal(top(s).name+(P.bot?' (robô)':''),detailHTML(top(s),s)+(mine&&idx==='a'&&S.turn===1?'<p class="hint">Quem começa não ataca no 1º turno.</p>':''),b);if(!v)return;S.busy=true;
  try{if(v==='ret')await retreat(P);else if(v==='ab'){await useAbility(P,s);await checkKOs()}else if(v[0]==='a')await attack(P,+v.slice(1))}
