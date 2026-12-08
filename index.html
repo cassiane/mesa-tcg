@@ -332,6 +332,8 @@ function ensure(list){for(const e of list){if(!DB[e.key])DB[e.key]=guess(e);DB[e
 const D=c=>DB[c.key]||{};
 const top=s=>s.cards[s.cards.length-1];
 const SD=s=>D(top(s));
+const SETUP_RE=/setting up to play.{0,80}face down in the Active Spot|prepar\w+ o seu jogo.{0,120}Campo Ativo/i;
+const setupActive=d=>!!(d&&d.kind==='pokemon'&&d.ability&&(d.ability.code==='setup_active'||SETUP_RE.test(d.ability.text||'')));
 const isBasic=d=>d.kind==='pokemon'&&(d.stage||'Basic')==='Basic';
 const maxHP=s=>+SD(s).hp||60;
 const eL=s=>s.energy.map(c=>D(c).provides||'C');
@@ -553,7 +555,7 @@ async function startGame(){
  for(let i=0;i<2;i++)if(mul[i]){log(`${S.p[i].name} fez ${mul[i]} mulligan(s); ${S.p[1-i].name} compra ${mul[i]} carta(s) extra(s).`);draw(S.p[1-i],mul[i])}
  const B=S.p[1],bb=B.hand.filter(c=>isBasic(D(c))).sort((a,b)=>(+D(b).hp||0)-(+D(a).hp||0));B.active=newSlot(take(B.hand,bb[0]));for(const c of bb.slice(1,6))B.bench.push(newSlot(take(B.hand,c)));
  render();
- const M=S.p[0];const a=(await chooseCards(M,M.hand.filter(c=>isBasic(D(c))),1,1,'Escolha seu Pokémon Ativo'))[0];M.active=newSlot(take(M.hand,a));render();
+ const M=S.p[0],opts=M.hand.filter(c=>isBasic(D(c))||setupActive(D(c))),ex=opts.filter(c=>!isBasic(D(c)));const a=(await chooseCards(M,opts,1,1,'Escolha seu Pokémon Ativo'+(ex.length?' (pode ser '+[...new Set(ex.map(c=>c.name))].join(', ')+')':'')))[0];M.active=newSlot(take(M.hand,a));if(!isBasic(D(a)))log(`Você colocou ${a.name} virado para baixo no Campo Ativo (${D(a).ability.name}).`);render();
  const bs=await chooseCards(M,M.hand.filter(c=>isBasic(D(c))),0,5,'Pokémon para o Banco (opcional)');for(const c of bs||[])M.bench.push(newSlot(take(M.hand,c)));
  for(const P of S.p)P.prizes=P.deck.splice(-6);
  render();if(!S.cur){banner('Você começa! No 1º turno não dá para atacar nem jogar Apoiador.',2200);await wait(1200)}
@@ -631,7 +633,7 @@ async function dropAct(i,el){const P=S.p[0],c=P.hand[i];if(!c)return;const d=D(c
 async function slotAct(P,idx){const s=idx==='a'?P.active:P.bench[idx];if(!s)return;const mine=!P.bot,d=SD(s),can=mine&&myTurn()&&!S.f.attacked,b=[];
  if(mine&&idx==='a'){(d.attacks||[]).forEach((a,i)=>b.push({label:`Atacar: ${a.name}${a.dmg?' · '+a.dmg:''}`,val:'a'+i,cls:'red',dis:!can||S.turn===1||!canPay(eL(s),a.cost)}));
   b.push({label:`Recuar (custo ${retreatCost(s)})`,val:'ret',dis:!can||S.f.retreat||!P.bench.length||s.energy.length<retreatCost(s)})}
- if(mine&&d.ability&&d.ability.name)b.push({label:`Habilidade: ${d.ability.name}`,val:'ab',dis:!can||s.abil});
+ if(mine&&d.ability&&d.ability.name&&!setupActive(d))b.push({label:`Habilidade: ${d.ability.name}`,val:'ab',dis:!can||s.abil});
  b.push({label:'Fechar',val:null,cls:'ghost'});
  const v=await modal(top(s).name+(P.bot?' (robô)':''),detailHTML(top(s),s)+(mine&&idx==='a'&&S.turn===1?'<p class="hint">Quem começa não ataca no 1º turno.</p>':''),b);if(!v)return;S.busy=true;
  try{if(v==='ret')await retreat(P);else if(v==='ab'){await useAbility(P,s);await checkKOs()}else if(v[0]==='a')await attack(P,+v.slice(1))}
@@ -690,7 +692,7 @@ async function getJSON(u){try{const r=await fetch(u);if(!r.ok)return null;return
 const SETC={};
 async function setInfo(lang,id){const k=lang+'/'+id;if(!(k in SETC))SETC[k]=await getJSON(`${API}${lang}/sets/${encodeURIComponent(id)}`);return SETC[k]}
 function names(e){const out=[e.name];if(isBasicE(e.name)){const l=eType(e.name);if(ENW[l])out.unshift(`Basic ${ENW[l]} Energy`,`${ENW[l]} Energy`)}return[...new Set(out)]}
-function classify(t){t=String(t||'');let m=t.match(/attach an? (?:Basic )?(\w+) Energy card from your discard pile to (?:1 of )?your (Benched )?Pok/i);
+function classify(t){t=String(t||'');if(SETUP_RE.test(t))return{code:'setup_active'};let m=t.match(/attach an? (?:Basic )?(\w+) Energy card from your discard pile to (?:1 of )?your (Benched )?Pok/i);
  if(m)return{code:'attach_discard',etype:TM[m[1].toLowerCase()]||'C',n:1,target:m[2]?'bench':'any'};
  m=t.match(/^Once during your turn,? you may draw (\d+|a) cards?\.?$/i);if(m)return{code:'draw',n:m[1]==='a'?1:+m[1]||1};
  return{code:'manual'}}
@@ -777,7 +779,7 @@ async function editCard(key){const d=DB[key]||{},ab=d.ability||{},k=d.kind||'pok
   <label><input id="f-ex" type="checkbox" style="width:auto"${d.ex?' checked':''}> ex (2 Prêmios)</label><label><input id="f-mg" type="checkbox" style="width:auto"${d.mega?' checked':''}> Mega (3 Prêmios)</label>
   <label class="w">Ataques — um por linha: Nome | custo (ex. LCC) | dano | texto<textarea id="f-atk" style="min-height:110px">${esc((d.attacks||[]).map(a=>[a.name,a.cost,a.dmg,a.text].join(' | ')).join('\n'))}</textarea></label>
   <label>Habilidade <input id="f-an" value="${esc(ab.name||'')}"></label>
-  <label>Automação ${sel('f-ac',[['manual','Manual'],['attach_discard','Ligar Energia do descarte'],['draw','Comprar cartas']],ab.code||'manual')}</label>
+  <label>Automação ${sel('f-ac',[['manual','Manual'],['attach_discard','Ligar Energia do descarte'],['draw','Comprar cartas'],['setup_active','Pode começar no Campo Ativo']],ab.code||'manual')}</label>
   <label>Energia (p/ ligar) ${sel('f-ae',tyOpts(),ab.etype||'C')}</label><label>Alvo ${sel('f-at',[['bench','Banco'],['any','Qualquer']],ab.target||'bench')}</label>
   <label>Quantidade <input id="f-anum" type="number" value="${esc(ab.n||1)}"></label>
   <label class="w">Texto da habilidade<textarea id="f-atx" style="min-height:60px">${esc(ab.text||'')}</textarea></label></div>
