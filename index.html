@@ -34,7 +34,7 @@ textarea{min-height:230px;resize:vertical;font-size:15px}
 #cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:8px;margin-top:12px}
 .cr{display:flex;align-items:center;gap:10px;text-align:left;background:#ffffff10;padding:6px 10px}
 .cr .th{width:34px;aspect-ratio:5/7;object-fit:cover;border-radius:4px;flex:none}.cr .tx{flex:1}
-.chip{font-size:13px;padding:2px 8px;border-radius:99px;background:#2a9d8f;white-space:nowrap}.chip.g{background:#b5651d}
+.chip{font-size:13px;padding:2px 8px;border-radius:99px;background:#2a9d8f;white-space:nowrap}.chip.g{background:#b5651d}.chip.bad{background:var(--red)}
 details{margin-top:18px;background:#ffffff0d;border-radius:12px;padding:10px 14px}summary{cursor:pointer;font-weight:500;min-height:32px}
 </style>
 <section id="setup">
@@ -587,7 +587,7 @@ function classify(t){t=String(t||'');let m=t.match(/attach an? (?:Basic )?(\w+) 
  m=t.match(/^Once during your turn,? you may draw (\d+|a) cards?\.?$/i);if(m)return{code:'draw',n:m[1]==='a'?1:+m[1]||1};
  return{code:'manual'}}
 function trCode(e,c){const t=TR.find(t=>t[1].test(strip(e.name))||t[1].test(strip(c.name)));return t?t[0]:'manual'}
-function fromDex(c,e){const base={name:e.name,src:'api',api:'TCGdex',...(c.image?{img:c.image+'/low.webp',imgL:c.image+'/high.webp'}:{})};const cat=strip(c.category);
+function fromDex(c,e){const base={name:e.name,src:'api',api:'TCGdex',reg:String(c.regulationMark||'').toUpperCase(),...(c.image?{img:c.image+'/low.webp',imgL:c.image+'/high.webp'}:{})};const cat=strip(c.category);
  if(cat.startsWith('pok')){const ex=/\bex\b/i.test(c.name)||/^ex$/i.test(c.suffix||''),mega=ex&&/^mega\s/i.test(c.name),ab=(c.abilities||[])[0];
   return{...base,kind:'pokemon',stage:{Basic:'Basic',Stage1:'Stage 1',Stage2:'Stage 2'}[String(c.stage||'').replace(/\s/g,'')]||'Basic',evolvesFrom:c.evolveFrom||'',baseBasic:'',hp:+c.hp||60,type:tl((c.types||[])[0]||'Colorless'),
    weakness:c.weaknesses&&c.weaknesses[0]?tl(c.weaknesses[0].type):'',resistance:c.resistances&&c.resistances[0]?tl(c.resistances[0].type):'',retreat:+c.retreat||0,ex,mega,
@@ -606,7 +606,7 @@ async function dexFind(e){
   const full=await getJSON(`${API}${lang}/cards/${encodeURIComponent(cand[cand.length-1].id)}`);
   if(full&&full.name)return fromDex(full,e)}
  return null}
-function fromPt(c,e){const base={name:e.name,src:'api',api:'pokemontcg.io',img:c.images&&c.images.small,imgL:c.images&&c.images.large},st=c.subtypes||[];
+function fromPt(c,e){const base={name:e.name,src:'api',api:'pokemontcg.io',reg:String(c.regulationMark||'').toUpperCase(),img:c.images&&c.images.small,imgL:c.images&&c.images.large},st=c.subtypes||[];
  if(c.supertype==='Pokémon'){const ex=st.includes('ex')||/\bex\b/i.test(c.name),mega=ex&&(/^mega\s/i.test(c.name)||st.includes('MEGA')),ab=(c.abilities||[])[0];
   return{...base,kind:'pokemon',stage:st.includes('Stage 2')?'Stage 2':st.includes('Stage 1')?'Stage 1':'Basic',evolvesFrom:c.evolvesFrom||'',baseBasic:'',hp:+c.hp||60,type:tl((c.types||[])[0]||'Colorless'),
    weakness:c.weaknesses&&c.weaknesses[0]?tl(c.weaknesses[0].type):'',resistance:c.resistances&&c.resistances[0]?tl(c.resistances[0].type):'',retreat:+c.convertedRetreatCost||0,ex,mega,
@@ -617,9 +617,11 @@ function fromPt(c,e){const base={name:e.name,src:'api',api:'pokemontcg.io',img:c
 async function ptFind(e){const qs=[];if(e.set&&e.num)qs.push(`set.ptcgoCode:${e.set} number:${e.num}`);for(const nm of names(e))qs.push(`name:"${nm.replace(/["\\]/g,'')}"`);
  for(const q of qs){const r=await getJSON(`https://api.pokemontcg.io/v2/cards?q=${encodeURIComponent(q)}&pageSize=6&orderBy=-set.releaseDate`);const c=r&&r.data&&r.data[0];if(c)return fromPt(c,e)}return null}
 const status=t=>$('#lkst').textContent=t;
+const offStd=d=>!!(d&&d.reg&&/^[A-Z]$/.test(d.reg)&&d.reg<'H'&&!(d.kind==='energy'&&d.basic));
+const illegal=list=>list.filter(e=>offStd(DB[e.key]));
 let looking=false;
 async function lookup(force){if(looking)return;const all=analyze();
- const list=all.filter(e=>{const d=DB[e.key];return d.src!=='manual'&&(force||!(d.src==='api'&&d.img))});
+ const list=all.filter(e=>{const d=DB[e.key];return d.src!=='manual'&&(force||!(d.src==='api'&&d.img&&d.reg!==undefined))});
  if(!list.length){status('Todas as cartas já têm dados e imagem.');return}
  looking=true;$('#lkb').disabled=true;let done=0,ok=0;const fail=[];
  const work=async e=>{let r=await dexFind(e);if(!r)r=await ptFind(e);if(r){if(isBasicE(e.name)&&r.kind==='energy'){r.basic=true;r.provides=eType(e.name)}DB[e.key]=r;ok++}else fail.push(e.name);done++;status(`Buscando cartas… ${done}/${list.length}`)};
@@ -630,8 +632,8 @@ async function lookup(force){if(looking)return;const all=analyze();
 /* ---------- tela de decks ---------- */
 function showSetup(){S={};$('#game').hidden=true;$('#setup').hidden=false;analyze()}
 function analyze(){const all=[];LS.set('ptcg-decks',[$('#d0').value,$('#d1').value]);
- for(let i=0;i<2;i++){ENT[i]=parseList($(`#d${i}`).value);ensure(ENT[i]);$(`#c${i}`).textContent=ENT[i].reduce((a,e)=>a+e.n,0)+' cartas';for(const e of ENT[i])if(!all.find(x=>x.key===e.key))all.push(e)}
- $('#cards').innerHTML=all.map(e=>{const d=DB[e.key];return`<button type="button" class="cr" data-k="${esc(e.key)}">${d.img?`<img class="th" src="${esc(d.img)}" alt="" loading="lazy" onerror="this.remove()">`:''}<span class="tx">${esc(e.name)}${e.set?` <small class="hint">${esc(e.set)} ${esc(e.num)}</small>`:''}</span><span class="chip${d.guess?' g':''}">${d.guess?'sem dados':d.kind==='pokemon'?(+d.hp||0)+' PS':d.kind==='energy'?'Energia':(SUBPT[d.sub]||'Item')}</span></button>`}).join('');
+ for(let i=0;i<2;i++){ENT[i]=parseList($(`#d${i}`).value);ensure(ENT[i]);const bad=illegal(ENT[i]).reduce((a,e)=>a+e.n,0);$(`#c${i}`).textContent=ENT[i].reduce((a,e)=>a+e.n,0)+' cartas'+(bad?` · ${bad} fora do Standard`:'');for(const e of ENT[i])if(!all.find(x=>x.key===e.key))all.push(e)}
+ $('#cards').innerHTML=all.map(e=>{const d=DB[e.key];return`<button type="button" class="cr" data-k="${esc(e.key)}">${d.img?`<img class="th" src="${esc(d.img)}" alt="" loading="lazy" onerror="this.remove()">`:''}<span class="tx">${esc(e.name)}${e.set?` <small class="hint">${esc(e.set)} ${esc(e.num)}</small>`:''}</span><span class="chip${d.guess?' g':''}${offStd(d)?' bad':''}">${offStd(d)?'Fora do Standard ('+esc(d.reg)+')':d.guess?'sem dados':d.kind==='pokemon'?(+d.hp||0)+' PS':d.kind==='energy'?'Energia':(SUBPT[d.sub]||'Item')}</span></button>`}).join('');
  const gs=all.filter(e=>DB[e.key].guess||!DB[e.key].img).length;
  $('#lkb').textContent=gs?`Buscar cartas e imagens (${gs} pendente${gs>1?'s':''})`:'Atualizar cartas e imagens';
  return all}
@@ -660,8 +662,8 @@ async function editCard(key){const d=DB[key]||{},ab=d.ability||{},k=d.kind||'pok
  <div class="w fg" data-g="energy">
   <label>Fornece ${sel('f-pr',tyOpts(),d.provides||'C')}</label><label><input id="f-bs" type="checkbox" style="width:auto"${d.basic?' checked':''}> Energia básica</label></div>
  <label class="w" data-g="trainer energy">Texto<textarea id="f-tx" style="min-height:70px">${esc(d.text||'')}</textarea></label>
- <label class="w">Imagem (endereço https) <input id="f-img" value="${esc(d.img||'')}"></label></div>`;
- const rd=m=>{const q=id=>m.querySelector('#'+id),kind=q('f-kind').value,img=q('f-img').value.trim(),im=/^https:\/\//.test(img)?{img,imgL:img===d.img?d.imgL:img}:{};
+ <label>Regulação <input id="f-reg" maxlength="1" value="${esc(d.reg||'')}"></label><label>Imagem (https) <input id="f-img" value="${esc(d.img||'')}"></label></div>`;
+ const rd=m=>{const q=id=>m.querySelector('#'+id),kind=q('f-kind').value,img=q('f-img').value.trim(),im={reg:q('f-reg').value.trim().toUpperCase(),...(/^https:\/\//.test(img)?{img,imgL:img===d.img?d.imgL:img}:{})};
   if(kind==='pokemon'){const atk=q('f-atk').value.split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{const p=l.split('|').map(x=>x.trim());return{name:p[0]||'Ataque',cost:p[1]||'',dmg:p[2]||'',text:p.slice(3).join(' | ')}});
    const an=q('f-an').value.trim();return{...im,kind,stage:q('f-stage').value,hp:+q('f-hp').value||60,evolvesFrom:q('f-ev').value.trim(),baseBasic:q('f-bb').value.trim(),type:q('f-type').value,retreat:+q('f-ret').value||0,weakness:q('f-wk').value,resistance:q('f-rs').value,ex:q('f-ex').checked,mega:q('f-mg').checked,attacks:atk,ability:an?{name:an,code:q('f-ac').value,etype:q('f-ae').value,target:q('f-at').value,n:+q('f-anum').value||1,text:q('f-atx').value}:null}}
   if(kind==='trainer')return{...im,kind,sub:q('f-sub').value,effect:q('f-fx').value,text:q('f-tx').value};
@@ -672,7 +674,11 @@ async function editCard(key){const d=DB[key]||{},ab=d.ability||{},k=d.kind||'pok
  if(r){DB[key]={...r,name:d.name,src:'manual'};saveDB();analyze()}}
 $('#cards').onclick=e=>{const b=e.target.closest('[data-k]');if(b)editCard(b.dataset.k)};
 $('#lkb').onclick=()=>lookup(false);
-$('#playb').onclick=async()=>{const all=analyze();if(all.some(e=>DB[e.key].guess))await lookup(false);startGame()};
+$('#playb').onclick=async()=>{let all=analyze();if(all.some(e=>DB[e.key].guess||DB[e.key].reg===undefined&&DB[e.key].src==='api'))await lookup(false);all=analyze();
+ const bad=[0,1].map(i=>illegal(ENT[i]));
+ if(bad[0].length||bad[1].length){const ls=(t,b)=>b.length?`<p><b>${t}:</b> ${b.map(e=>`${e.n} ${esc(e.name)} (${esc(DB[e.key].reg)})`).join(', ')}</p>`:'';
+  const v=await modal('Cartas fora do Standard',`<p>Cartas com regulação G ou anterior não são válidas no Standard.</p>${ls('Seu deck',bad[0])}${ls('Deck do robô',bad[1])}<p class="hint">Se o deck usa uma reimpressão mais nova, coloque a coleção e o número dela na lista.</p>`,[{label:'Jogar mesmo assim (treino livre)',val:1},{label:'Voltar e ajustar',val:null,cls:'pri'}]);if(!v)return}
+ startGame()};
 document.querySelectorAll('[data-clear]').forEach(b=>b.onclick=()=>{$('#'+b.dataset.clear).value='';analyze()});
 document.querySelectorAll('input[type=file][data-t]').forEach(inp=>inp.onchange=async()=>{const f=inp.files[0];if(f){$('#'+inp.dataset.t).value=await f.text();analyze()}inp.value=''});
 let anT;['d0','d1'].forEach(id=>$('#'+id).addEventListener('input',()=>{clearTimeout(anT);anT=setTimeout(analyze,600)}));
