@@ -143,9 +143,19 @@ details{margin-top:18px;background:#ffffff0d;border-radius:12px;padding:10px 14p
 /* aviso central, moeda, vitória */
 #banner{position:absolute;left:4%;right:4%;top:44%;z-index:8;background:linear-gradient(#ffffff,#e9e9e9);color:#22224a;text-align:center;font:600 clamp(16px,4.6vw,24px)/1.25 'Saira Semi Condensed',sans-serif;padding:14px 18px;border-radius:6px;clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,14px 100%,0 50%);box-shadow:0 6px 20px #0008;pointer-events:none;opacity:0;transition:opacity .25s}
 #banner.on{opacity:1}
-#coin{position:absolute;left:50%;top:38%;width:min(46vw,220px);aspect-ratio:1;transform:translate(-50%,-50%);z-index:8;border-radius:50%;display:grid;place-items:center;
- background:radial-gradient(circle at 35% 30%,#fff3b0,#f5c542 45%,#c8901a);border:6px solid #e9b53a;box-shadow:inset 0 0 0 8px #f7d26a,0 10px 30px #000a;font:800 clamp(28px,9vw,48px)/1 'Saira Semi Condensed',sans-serif;color:#7a4c00}
-#coin.spin{animation:spin .9s ease-out}@keyframes spin{from{transform:translate(-50%,-50%) rotateY(1440deg)}}
+#coinw{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;background:#0007;pointer-events:none;animation:fadein .3s}
+@keyframes fadein{from{opacity:0}}
+#coinw .stage{width:min(48vw,220px);aspect-ratio:1;perspective:900px;position:relative}
+#coinw .shadow{position:absolute;left:18%;right:18%;bottom:-16%;height:12%;border-radius:50%;background:#000a;filter:blur(6px);animation:shad var(--dur) cubic-bezier(.25,.6,.35,1) forwards}
+#coinw .cf{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(var(--end));animation:toss var(--dur) cubic-bezier(.25,.6,.35,1) forwards}
+#coinw .face{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:grid;place-items:center;align-content:center;gap:2px;font:800 clamp(24px,7vw,38px)/1 'Saira Semi Condensed',sans-serif;letter-spacing:.04em;border:8px solid;box-shadow:inset 0 0 0 6px #ffffff66,inset 0 -12px 24px #0004,0 0 0 2px #0003}
+#coinw .face svg{width:40%}
+#coinw .h{background:radial-gradient(circle at 35% 30%,#fff6c2,#f5c542 45%,#c8901a);border-color:#e7b23a;color:#6b4200}
+#coinw .t{transform:rotateX(180deg);background:radial-gradient(circle at 35% 30%,#ffffff,#bcc6de 45%,#7d88a8);border-color:#cfd6ea;color:#2a3150}
+#coinw .lab{background:linear-gradient(#fff,#e8e8e8);color:#22224a;font:700 clamp(18px,5vw,24px)/1 'Saira Semi Condensed',sans-serif;padding:12px 34px;letter-spacing:.04em;clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 50%,calc(100% - 14px) 100%,14px 100%,0 50%)}
+#coinw .lab.res{font-size:clamp(28px,8vw,40px);font-weight:800;padding:12px 44px;animation:pop2 .35s ease-out}
+@keyframes toss{0%{transform:translateY(0) rotateX(0) scale(1)}50%{transform:translateY(-75%) rotateX(calc(var(--end) * .5)) scale(1.3)}100%{transform:translateY(0) rotateX(var(--end)) scale(1)}}
+@keyframes shad{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(.45);opacity:.35}}
 #vic{position:absolute;inset:0;z-index:9;display:grid;place-items:center;align-content:center;gap:14px;background:radial-gradient(circle,#2a2a6acc,#000000e6 75%)}
 #vic svg{width:min(64vw,300px);filter:drop-shadow(0 10px 20px #000a);animation:pop2 .5s ease-out}@keyframes pop2{from{transform:scale(.3);opacity:0}}
 #vic h2{margin:0;font:800 clamp(52px,16vw,96px)/1 'Saira Semi Condensed',sans-serif;background:linear-gradient(#fff6c8,#f2c14e 50%,#b37a12);-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-stroke:2px #5a3a00;letter-spacing:.02em}
@@ -418,7 +428,7 @@ const FX={
  iono:async(P,O)=>{for(const X of[P,O]){const h=shuffle(X.hand.splice(0));X.deck.unshift(...h);draw(X,X.prizes.length)}log('Cada jogador comprou de acordo com seus Prêmios.')},
  judge:async(P,O)=>{for(const X of[P,O]){X.deck.push(...X.hand.splice(0));shuffle(X.deck);draw(X,4)}log('Cada jogador comprou 4 cartas.')},
  boss:async(P,O)=>gust(P,O),
- catcher:async(P,O)=>{const h=Math.random()<.5;log(`Moeda: ${h?'cara':'coroa'}.`);if(!P.bot)await info('Moeda',h?'Cara!':'Coroa — sem efeito.');return h?gust(P,O).then(()=>true):true},
+ catcher:async(P,O)=>{const h=await flipCoin();return h?gust(P,O).then(()=>true):true},
  arven:async P=>{for(const sub of['Item','Tool']){const pool=P.deck.filter(c=>D(c).kind==='trainer'&&D(c).sub===sub);const ch=await chooseCards(P,pool,0,1,`Arven: escolha ${SUBPT[sub]}`,c=>want(P,c));for(const c of ch||[])P.hand.push(take(P.deck,c))}shuffle(P.deck)},
  nest:async P=>{if(!benchCount(P)){if(!P.bot)await info('Banco cheio','Não há espaço no Banco.');return false}const pool=P.deck.filter(c=>isBasic(D(c)));const ch=await chooseCards(P,pool,0,1,'Escolha 1 Pokémon Básico',c=>want(P,c));for(const c of ch||[]){take(P.deck,c);P.bench.push(newSlot(c));log(`${c.name} foi para o Banco.`)}shuffle(P.deck)},
  poffin:async P=>{if(!benchCount(P)){if(!P.bot)await info('Banco cheio','Não há espaço no Banco.');return false}const pool=P.deck.filter(c=>isBasic(D(c))&&(+D(c).hp||0)<=70);const ch=await chooseCards(P,pool,0,Math.min(2,benchCount(P)),'Até 2 Básicos com 70 PS ou menos',c=>want(P,c));for(const c of ch||[]){take(P.deck,c);P.bench.push(newSlot(c));log(`${c.name} foi para o Banco.`)}shuffle(P.deck)},
@@ -572,9 +582,14 @@ function render(){if(!S.p)return;const[M,B]=S.p;
 let banT;
 function banner(t,ms=1500){const b=$('#banner');if(!b)return;b.textContent=t;b.classList.add('on');clearTimeout(banT);if(ms)banT=setTimeout(()=>b.classList.remove('on'),ms)}
 const hideBanner=()=>{clearTimeout(banT);$('#banner')?.classList.remove('on')};
+const COIN_H='<svg viewBox="0 0 100 95" aria-hidden="true"><path d="M50 4l12 28 30 3-23 20 7 30-26-16-26 16 7-30-23-20 30-3z" fill="currentColor" opacity=".85"/></svg>',
+ COIN_T='<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="33" fill="none" stroke="currentColor" stroke-width="10" opacity=".85"/><circle cx="50" cy="50" r="11" fill="currentColor" opacity=".85"/></svg>';
+async function flipCoin(title='Jogando 1 moeda'){const heads=Math.random()<.5,dur=2600,w=document.createElement('div');w.id='coinw';w.style.setProperty('--dur',dur+'ms');
+ w.innerHTML=`<div class="stage"><div class="shadow"></div><div class="cf" style="--end:${heads?1800:1980}deg"><div class="face h">${COIN_H}CARA</div><div class="face t">${COIN_T}COROA</div></div></div><div class="lab" role="status">${esc(title)}…</div>`;
+ ($('#game').hidden?document.body:$('#game')).append(w);await wait(dur+200);
+ const l=w.querySelector('.lab');l.textContent=heads?'CARA!':'COROA!';l.classList.add('res');log(`Moeda: ${heads?'cara':'coroa'}.`);await wait(1400);w.remove();return heads}
 async function coinFlip(){const call=await modal('Decida se quer cara ou coroa.','',[{label:'Cara',val:'h'},{label:'Coroa',val:'t'}],{lock:true});
- const res=Math.random()<.5?'h':'t',el=document.createElement('div');el.id='coin';el.className='spin';el.textContent=res==='h'?'CARA':'COROA';$('#game').append(el);
- banner('Jogando 1 moeda',0);await wait(1000);banner(res==='h'?'Cara!':'Coroa!',0);await wait(900);el.remove();hideBanner();
+ const res=(await flipCoin())?'h':'t';
  if(call===res){const v=await modal('Você quer jogar primeiro?','',[{label:'Sim',val:1},{label:'Não',val:0}],{lock:true});return v?0:1}
  banner('O seu oponente jogará primeiro.');await wait(1400);return 1}
 const STAR='<svg viewBox="0 0 200 190" aria-hidden="true"><defs><linearGradient id="gs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff4b8"/><stop offset=".5" stop-color="#f2c14e"/><stop offset="1" stop-color="#b9821a"/></linearGradient></defs><path d="M100 8l25 55 60 6-45 40 13 59-53-31-53 31 13-59-45-40 60-6z" fill="url(#gs)" stroke="#fff" stroke-width="10" stroke-linejoin="round"/><path d="M100 8l25 55 60 6-45 40 13 59-53-31-53 31 13-59-45-40 60-6z" fill="none" stroke="#3a2600" stroke-width="3" stroke-linejoin="round"/><path d="M108 52l-30 52h22l-10 40 34-56h-23z" fill="#fff" stroke="#3a2600" stroke-width="3" stroke-linejoin="round"/></svg>';
@@ -635,7 +650,7 @@ async function tools(){const P=S.p[0],O=S.p[1],lab=s=>inplay(P).includes(s)?'Voc
   case'aden':{const e=await chooseCards(P,P.discard.filter(c=>D(c).kind==='energy'),1,1,'Energia do descarte',()=>1,true);if(!e||!e.length)break;const s=await chooseSlot(P,inplay(P),'Ligar em…',()=>1,true);if(!s)break;s.energy.push(take(P.discard,e[0]));log(`Você ligou ${e[0].name} do descarte em ${top(s).name}.`);break}
   case'swap':{const s=await chooseSlot(P,P.bench,'Novo Ativo',()=>1,true);if(s){swapActive(P,s);log(`${top(s).name} agora é seu Ativo (manual).`)}break}
   case'shuf':P.deck.push(...P.hand.splice(0));shuffle(P.deck);log('Você embaralhou a mão no baralho.');break;
-  case'coin':{const h=Math.random()<.5;log(`Moeda: ${h?'cara':'coroa'}.`);await info('Moeda',h?'Cara!':'Coroa!');break}}}
+  case'coin':{await flipCoin();break}}}
  finally{S.busy=false;render()}}
 
 /* ---------- toque e arrastar ---------- */
