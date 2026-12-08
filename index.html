@@ -112,7 +112,7 @@ details{margin-top:18px;background:#ffffff0d;border-radius:12px;padding:10px 14p
 .mid-l,.mid-r{display:flex;flex-direction:column;gap:8px;align-items:center}
 .hex{width:44px;height:44px;min-height:0;padding:0;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%);background:#f3f3f3;color:#23234d;font:800 10px/1 'Saira Semi Condensed',sans-serif;letter-spacing:.02em}
 .hex:active{background:#d8d8ff}
-.hex.on{background:#ffe13b;box-shadow:0 0 14px #ffe13b}
+.cnd{position:absolute;left:2px;bottom:12px;display:flex;flex-direction:column;gap:1px;z-index:3}.cnd i{font:800 8px/1.3 'Saira Semi Condensed',sans-serif;font-style:normal;color:#fff;border-radius:4px;padding:0 3px}
 #stad{--w:calc(min(var(--cw),var(--side) - 12px)*.9);min-height:0;padding:0;background:none}
 #stad .empty{font-size:10px;line-height:1.1;text-align:center;padding:2px}
 .score{display:flex;flex-direction:column;width:min(64px,calc(var(--side) - 8px));border-radius:8px;overflow:hidden;box-shadow:0 4px 10px #0007}
@@ -171,7 +171,7 @@ details{margin-top:18px;background:#ffffff0d;border-radius:12px;padding:10px 14p
   <div id="board" data-drop="play">
     <div class="col side">
       <div id="opz" class="opp-c"></div>
-      <div class="mid-l"><button type="button" id="stad" aria-label="Estádio"></button><button type="button" class="hex" id="toolb">AÇÕES</button><button type="button" class="hex" id="logb">LOG</button></div>
+      <div class="mid-l"><button type="button" id="stad" aria-label="Estádio"></button><button type="button" class="hex" id="logb">LOG</button></div>
       <div id="mpz"></div>
     </div>
     <div class="col center">
@@ -389,13 +389,14 @@ function faceHTML(c){const d=D(c);
  if(d.kind==='energy')return`<div class="cd ene" style="--t:${col(c)}"><div class="nm">${esc(c.name)}</div><div class="en">${pip(d.provides||'C')}</div></div>`;
  return`<div class="cd tr" style="--t:${col(c)}"><div class="nm">${esc(c.name)}</div><div class="sub">${esc(SUBPT[d.sub]||'Item')}</div></div>`}
 function slotHTML(s,z,mine){const c=top(s),d=D(c),hp=maxHP(s),rem=Math.max(0,hp-s.dmg);
- const over=`${s.dmg?`<div class="dm">${s.dmg}</div>`:''}${s.tools.length?'<div class="tl">Ferr.</div>':''}<div class="en">${eL(s).map(pip).join('')}</div>`;
+ const CB={poison:['VEN','#7b2fbf'],burn:['QUEI','#d2401e'],asleep:['DORM','#3b5bdb'],paralyzed:['PAR','#c9a000'],confused:['CONF','#d6336c']},cl=condList(s);
+ const over=`${cl.length?`<div class="cnd">${cl.map(k=>`<i style="background:${CB[k][1]}">${CB[k][0]}</i>`).join('')}</div>`:''}${s.dmg?`<div class="dm">${s.dmg}</div>`:''}${s.tools.length?'<div class="tl">Ferr.</div>':''}<div class="en">${eL(s).map(pip).join('')}</div>`;
  const attr=`${z?`data-z="${z}"`:''} style="--t:${col(c)}"`;
  if(d.img)return`<div class="cd im${mine?' mine':''}" ${attr}><img src="${esc(d.img)}" alt="${esc(c.name)}" draggable="false" ${IMGERR}><span class="fn">${esc(c.name)}</span>${s.dmg?`<div class="hpt">${rem}/${hp}</div>`:''}${over}</div>`;
  return`<div class="cd${mine?' mine':''}" ${attr}><div class="nm">${esc(c.name)}</div><div class="st">${stagePT(d)}${d.mega?' · Mega':d.ex?' · ex':''}</div><div class="hp"><b>${rem}</b>/${hp}</div>${over}</div>`}
 function fxHint(d){if(d.sub!=='Stadium'&&d.sub!=='Tool'&&d.effect&&d.effect!=='manual')return'<p class="hint">Efeito automático.</p>';
- const fx=textFx(d.text);if(d.sub!=='Stadium'&&d.sub!=='Tool'&&fx.steps.length)return`<p class="hint">Efeito ${fx.full?'automático':'parcialmente automático'} (lido do texto da carta)${fx.full?'':': o resto você aplica em AÇÕES'}.</p>`;
- return'<p class="hint">Efeito manual: aplique com AÇÕES.</p>'}
+ const fx=textFx(d.text);if(d.sub!=='Stadium'&&d.sub!=='Tool'&&fx.steps.length)return`<p class="hint">Efeito ${fx.full?'automático':'parcialmente automático'} (lido do texto da carta)${fx.full?'':': a parte não reconhecida não é aplicada'}.</p>`;
+ if(d.sub==='Stadium'||d.sub==='Tool')return'';return'<p class="warn">O app ainda não sabe aplicar o efeito desta carta, então ela não pode ser jogada.</p>'}
 function detailHTML(c,s){const d=D(c);let h=d.imgL||d.img?`<img class="big" src="${esc(d.imgL||d.img)}" alt="${esc(c.name)}" onerror="this.remove()">`:'';
  if(d.guess)h+='<p class="warn">Dados estimados — busque as cartas ou corrija na tela de decks.</p>';
  if(d.kind==='pokemon'){h+=`<p>${stagePT(d)}${d.evolvesFrom?' · evolui de '+esc(d.evolvesFrom):''} · ${pip(d.type||'C')} ${esc((TY[d.type]||TY.C)[0])} · <b>${esc(d.hp)} PS</b>${d.mega?' · Mega ex (3 Prêmios)':d.ex?' · ex (2 Prêmios)':''}</p>`;
@@ -440,8 +441,9 @@ function log(m){S.log.push(m);if(S.log.length>400)S.log.shift();const l=$('#last
 function draw(P,n){let k=0;for(;k<n&&P.deck.length;k++){const c=P.deck.pop();P.hand.push(c);if(!P.bot&&S.fresh)S.fresh.add(c.uid)}return k}
 const freshReset=()=>{S.fresh=new Set()};
 /* efeitos que o app não automatiza: só eles liberam as ações manuais, e só no seu turno */
-function addPend(P,name,text){if(P.bot||!S.pend)return;S.pend.push({name,text:String(text||'')});render()}
-function swapActive(P,s){const i=P.bench.indexOf(s);if(i<0)return;P.bench[i]=P.active;P.active=s}
+/* parte de um efeito que o app ainda não sabe aplicar: avisa e não aplica (não há ações manuais) */
+async function notAuto(P,src,rest){if(!rest||!rest.length)return;log(`${src}: parte não aplicada pelo app (${rest.join('. ')}).`);if(!P.bot)await info(src,`O app aplicou o que reconhece deste efeito. Esta parte ele ainda não sabe aplicar e foi ignorada: <i>${esc(rest.join('. '))}</i>`)}
+function swapActive(P,s){const i=P.bench.indexOf(s);if(i<0)return;clearCond(P.active);P.bench[i]=P.active;P.active=s}
 function canEvo(s){return s.played!==S.turn&&S.turn>2}
 const evoTargets=(P,c)=>inplay(P).filter(s=>canEvo(s)&&D(c).evolvesFrom&&norm(top(s).name)===norm(D(c).evolvesFrom));
 function baseOf(d){if(d.baseBasic)return d.baseBasic;const s1=Object.values(DB).find(x=>x.kind==='pokemon'&&norm(x.name)===norm(d.evolvesFrom));return s1?s1.evolvesFrom:''}
@@ -454,8 +456,8 @@ function helps(d,have,l){for(const a of d.attacks||[]){if(canPay(have,a.cost))co
  if(miss.includes(l)||(!miss.length&&colN>pool.length))return true;if(miss.length&&colN>pool.length&&!miss.length)return true}return false}
 
 function attachEnergy(P,c,s){take(P.hand,c);s.energy.push(c);S.f.energy=true;log(`${P.name} ligou ${c.name} a ${top(s).name}.`)}
-function benchBasic(P,c){take(P.hand,c);P.bench.push(newSlot(c));log(`${P.name} colocou ${c.name} no Banco.`)}
-function evolve(P,c,s,why=''){take(P.hand,c);const from=top(s).name;s.cards.push(c);s.played=S.turn;log(`${P.name} evoluiu ${from} para ${c.name}${why}.`)}
+function benchBasic(P,c){take(P.hand,c);const ns=newSlot(c);P.bench.push(ns);(S.trig=S.trig||[]).push({P,s:ns,how:'bench'});log(`${P.name} colocou ${c.name} no Banco.`)}
+function evolve(P,c,s,why=''){take(P.hand,c);const from=top(s).name;s.cards.push(c);s.played=S.turn;clearCond(s);(S.trig=S.trig||[]).push({P,s,how:'evolve'});log(`${P.name} evoluiu ${from} para ${c.name}${why}.`)}
 
 /* ---------- efeitos de Treinador ---------- */
 function want(P,c){const d=D(c);
@@ -491,27 +493,83 @@ const FX={
  superrod:async P=>{const ch=await chooseCards(P,P.discard.filter(c=>D(c).kind==='pokemon'||(D(c).kind==='energy'&&D(c).basic)),0,3,'Até 3 cartas para o baralho',c=>want(P,c));for(const c of ch||[])P.deck.push(take(P.discard,c));shuffle(P.deck)},
  pokegear:async P=>{const t7=P.deck.slice(-7);const ch=await chooseCards(P,t7.filter(c=>D(c).sub==='Supporter'),0,1,'Pokégear: escolha 1 Apoiador',()=>1);for(const c of ch||[])P.hand.push(take(P.deck,c));shuffle(P.deck)},
  potion:async P=>{const s=await chooseSlot(P,inplay(P).filter(s=>s.dmg),'Curar 30 de qual Pokémon?',s=>s.dmg,true);if(!s)return false;s.dmg=Math.max(0,s.dmg-30)},
- manual:async(P,O,c)=>{const fx=textFx(D(c).text);
-  if(fx.steps.length&&(fx.full||!P.bot)){const ok=await runSteps(P,fx.steps,c.name);if(ok===false)return false;if(fx.rest.length&&!P.bot){addPend(P,c.name,fx.rest.join('. '));await info(c.name,`Parte do efeito foi automática. Aplique o resto pelo botão AÇÕES: <i>${esc(fx.rest.join('. '))}</i>`)}return true}
-  if(!P.bot){addPend(P,c.name,D(c).text);await info(c.name,'Este efeito não é automático. Aplique com o botão AÇÕES.')}},
+ manual:async(P,O,c)=>{const fx=textFx(D(c).text);if(!fx.steps.length){if(!P.bot)await info(c.name,'O app ainda não sabe aplicar o efeito desta carta.');return false}
+  const ok=await runSteps(P,fx.steps,c.name,{});if(ok===false)return false;await notAuto(P,c.name,fx.rest);return true},
 };
 /* ---------- efeitos lidos do texto da carta ----------
-   Lê o texto (inglês ou português) e transforma em passos: embaralhar a mão no baralho, descartar a mão,
-   comprar X cartas, comprar até ter X, buscar no baralho, curar, trocar o Ativo. O que não reconhecer fica em "rest". */
+   Lê o texto (inglês ou português) e transforma em passos que o app executa sozinho. Quando o efeito pede
+   uma escolha, o app só oferece as opções válidas. O que não reconhecer fica em "rest" e NÃO é aplicado. */
 const NUMW={a:1,an:1,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,um:1,uma:1,dois:2,duas:2,tres:3,quatro:4,cinco:5,seis:6,sete:7,oito:8,nove:9,dez:10};
 const NUM='(\\d+|an?|one|two|three|four|five|six|seven|eight|nine|ten|uma?|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez)';
 const numOf=s=>/^\d+$/.test(s)?+s:NUMW[s]||1;
 const THEIR='(?:their|his or her|its)',TO_DECK=`(?:into ${THEIR} deck|and puts? it on the bottom of ${THEIR} deck)`,PT_DECK='(?:no (?:seu |proprio )?baralho|e a coloca no fundo do (?:seu |proprio )?baralho)';
 const SRCH_EN='(basic (?:\\{[a-z]\\} |(?:grass|fire|water|lightning|psychic|fighting|darkness|metal) )?energy|basic pokemon|pokemon tool|pokemon|energy|item|supporter|trainer|stadium|card)s?(?: cards?)?';
 const SRCH_PT='(pokemon basicos?|pokemon|energias? basicas?(?: de \\w+)?|energias?|cartas? de item|cartas? de apoiador|cartas? de treinador|cartas? de estadio|cartas?)';
+const TYP='((?:\\{[a-z]\\}|grass|fire|water|lightning|psychic|fighting|darkness|metal) )?';
+const typeL=t=>{t=String(t||'').trim();if(!t)return'';const m=t.match(/\{([a-z])\}/);return m?m[1].toUpperCase():TM[t]||''};
+const CONDW='(poisoned|burned|asleep|paralyzed|confused|envenenado|queimado|adormecido|paralisado|confuso)';
+const CONDK={poisoned:'poison',envenenado:'poison',burned:'burn',queimado:'burn',asleep:'asleep',adormecido:'asleep',paralyzed:'paralyzed',paralisado:'paralyzed',confused:'confused',confuso:'confused'};
+const conds=m=>m.slice(1).filter(Boolean).map(w=>CONDK[w]).filter(Boolean);
+const OPPA="(?:your opponent's active pokemon|the defending pokemon)";
+/* "for each ___": o que contar para o dano variável */
+const COUNTS=[
+ [re2(`${TYP}energy attached to this pokemon`),m=>({k:'enSelf',t:typeL(m[1])})],
+ [re2(`${TYP}energy attached to ${OPPA}`),m=>({k:'enOpp',t:typeL(m[1])})],
+ [re2(`${TYP}energy attached to all of your pokemon`),m=>({k:'enMine',t:typeL(m[1])})],
+ [/^energy attached to both active pokemon/,()=>({k:'enBoth'})],
+ [/^(?:of )?your opponent's benched pokemon/,()=>({k:'benchOpp'})],
+ [/^(?:of )?your benched pokemon/,()=>({k:'benchMine'})],
+ [/^benched pokemon \(both yours and your opponent's\)/,()=>({k:'benchAll'})],
+ [/^damage counter on this pokemon/,()=>({k:'dcSelf'})],
+ [re2(`damage counter on ${OPPA}`),()=>({k:'dcOpp'})],
+ [/^prize card (?:that )?your opponent has taken/,()=>({k:'prizeOpp'})],
+ [/^prize card (?:that )?you have taken/,()=>({k:'prizeMe'})],
+ [/^heads/,()=>({k:'heads'})],
+ [/^card in your hand/,()=>({k:'handMe'})],[/^card in your opponent's hand/,()=>({k:'handOpp'})],
+ [/^(?:of )?your pokemon in play/,()=>({k:'inplayMe'})],
+ [re2(`${TYP}pokemon in your discard pile`),m=>({k:'discPoke',t:typeL(m[1])})],
+ [re2(`${TYP}energy(?: card)? in your discard pile`),m=>({k:'discEn',t:typeL(m[1])})],
+];
+function re2(s){return new RegExp('^'+s)}
+function countSpec(s){for(const[r,f]of COUNTS){const m=s.match(r);if(m&&m[0].length===s.length)return f(m)}return null}
 const re=(s,f='')=>new RegExp('^'+s,f);
 const FXRULES=[
  // conectores e frases que não mudam nada
- [/^(?:then|em seguida|depois|entao),?\s*/,()=>null],[/^(?:and|e)\s+/,()=>null],[/^,\s*/,()=>null],
- [/^once during your turn,?\s*(?:you may\s*)?/,()=>null],[/^uma vez durante (?:o )?seu turno,?\s*(?:voce pode\s*)?/,()=>null],
+ [/^(?:then|em seguida|depois|entao),?\s*/,()=>null],[/^(?:and|e)\s+/,()=>null],[/^,\s*/,()=>null],[/^if you do,?\s*/,()=>null],[/^se fizer isso,?\s*/,()=>null],
+ [/^once during your turn,?\s*(?:you may\s*)?/,()=>null],[/^uma vez durante (?:o )?seu turno,?\s*(?:voce pode\s*)?/,()=>null],[/^you may\s+/,()=>null],
  [/^you may play only 1 supporter card during your turn/,()=>null],[/^voce so pode jogar 1 carta de apoiador durante (?:o )?seu turno/,()=>null],
+ [/^\(?you can't use more than 1 [a-z' -]+ ability each turn\)?/,()=>null],[/^\(?don't apply weakness and resistance for benched pokemon\)?/,()=>null],
+ [/^\(?your opponent chooses the new active pokemon\)?/,()=>null],[/^your opponent reveals (?:their|his or her) hand/,()=>null],
  [re(`you must discard ${NUM} cards? from your hand in order to use this (?:ability|card)`),m=>({op:'discardN',n:numOf(m[1]),cost:true})],
  [re(`(?:voce )?(?:deve|precisa) descartar ${NUM} cartas? da (?:sua )?mao (?:para|a fim de) usar (?:esta|essa) (?:habilidade|carta)`),m=>({op:'discardN',n:numOf(m[1]),cost:true})],
+ // moedas
+ [/^if heads,?\s*/,(m,x)=>{x.cond='heads';return null}],[/^if tails,?\s*/,(m,x)=>{x.cond='tails';return null}],
+ [/^se sair cara,?\s*/,(m,x)=>{x.cond='heads';return null}],[/^se sair coroa,?\s*/,(m,x)=>{x.cond='tails';return null}],
+ [/^flip a coin until you get tails/,()=>({op:'coinsUntil'})],[re(`flip ${NUM} coins`),m=>({op:'coins',n:numOf(m[1])})],[/^flip a coin|^jogue (?:1|uma) moeda/,()=>({op:'coin'})],
+ [re(`jogue ${NUM} moedas`),m=>({op:'coins',n:numOf(m[1])})],
+ // dano do ataque
+ [/^this attack does nothing|^este ataque nao faz nada/,()=>({op:'dmg',nothing:true})],
+ [re(`this attack does ${NUM} (more )?damage for each (.+)`),m=>{const c=countSpec(m[3]);return c?{op:'dmg',per:numOf(m[1]),more:!!m[2],count:c}:false}],
+ [re(`this attack does ${NUM} more damage`),m=>({op:'dmg',add:numOf(m[1])})],
+ [/^this attack's damage isn't affected by weakness or resistance/,()=>({op:'dmg',noWR:true})],
+ [re(`this attack (?:also )?does ${NUM} damage to each of your opponent's benched pokemon`),m=>({op:'snipe',n:numOf(m[1]),tgt:'benchAll'})],
+ [re(`this attack (?:also )?does ${NUM} damage to (?:1|one) of your opponent's benched pokemon`),m=>({op:'snipe',n:numOf(m[1]),tgt:'bench1'})],
+ [re(`this attack does ${NUM} damage to (?:1|one) of your opponent's pokemon`),m=>({op:'snipe',n:numOf(m[1]),tgt:'any1'})],
+ [re(`this pokemon (?:also )?does ${NUM} damage to itself`),m=>({op:'selfDmg',n:numOf(m[1])})],
+ [re(`put ${NUM} damage counters? on ${OPPA}`),m=>({op:'dc',n:numOf(m[1]),tgt:'active'})],
+ [re(`put ${NUM} damage counters? on (?:1|one) of your opponent's pokemon`),m=>({op:'dc',n:numOf(m[1]),tgt:'any1'})],
+ [re(`put ${NUM} damage counters? on (?:1|one) of your opponent's benched pokemon`),m=>({op:'dc',n:numOf(m[1]),tgt:'bench1'})],
+ // condições especiais
+ [re(`${OPPA} is now ${CONDW}(?:,? and ${CONDW})?(?: and ${CONDW})?`),m=>({op:'cond',tgt:'oppActive',c:conds(m)})],
+ [re(`o pokemon ativo do (?:seu )?oponente (?:agora )?(?:esta|fica) ${CONDW}(?: e ${CONDW})?`),m=>({op:'cond',tgt:'oppActive',c:conds(m)})],
+ [re(`(?:the )?new active pokemon is now ${CONDW}`),m=>({op:'cond',tgt:'newActive',c:conds(m)})],
+ [re(`this pokemon is now ${CONDW}`),m=>({op:'cond',tgt:'self',c:conds(m)})],
+ // efeitos até o próximo turno
+ [/^(?:during your next turn,? )?this pokemon can't attack(?: during your next turn)?/,()=>({op:'tmp',k:'noAtk',tgt:'self'})],
+ [/^during your next turn,? this pokemon can't use ([a-z0-9' -]+)/,m=>({op:'tmp',k:'noUse',name:m[1],tgt:'self'})],
+ [/^during your opponent's next turn,? the defending pokemon can't (attack|retreat)/,m=>({op:'tmp',k:m[1]==='attack'?'noAtk':'noRet',tgt:'oppActive'})],
+ [re(`during your opponent's next turn,? this pokemon takes ${NUM} less damage from attacks(?: \\(after applying weakness and resistance\\)?)?`),m=>({op:'tmp',k:'shield',n:numOf(m[1]),tgt:'self'})],
+ [/^during your opponent's next turn,? prevent all damage (?:done to this pokemon by attacks|from and effects of attacks done to this pokemon)|^prevent all damage (?:done to this pokemon by attacks|from and effects of attacks done to this pokemon) during your opponent's next turn/,()=>({op:'tmp',k:'shield',n:9999,tgt:'self'})],
  // embaralhar / descartar a mão
  [re(`(?:each player|both players) shuffles? ${THEIR} hand ${TO_DECK}`),(m,x)=>(x.who='both',{op:'hand2deck',who:'both',bottom:/bottom/.test(m[0])})],
  [re(`your opponent shuffles ${THEIR} hand ${TO_DECK}`),(m,x)=>(x.who='opp',{op:'hand2deck',who:'opp',bottom:/bottom/.test(m[0])})],
@@ -528,32 +586,79 @@ const FXRULES=[
  [re(`(?:(you|each player|both players|your opponent) )?(draws?) ${NUM} cards?`),(m,x)=>({op:'draw',n:numOf(m[3]),who:m[1]==='you'?'me':m[1]==='your opponent'?'opp':m[1]?'both':m[2]==='draws'?x.who||'me':'me'})],
  [re(`(?:voce )?compr[ae] cartas ate (?:ter|ficar com) ${NUM} cartas na (?:sua )?mao`),m=>({op:'drawTo',who:'me',n:numOf(m[1])})],
  [re(`(?:(voce|cada jogador|seu oponente) )?(compre|compra) ${NUM} cartas?`),(m,x)=>({op:'draw',n:numOf(m[3]),who:m[1]==='voce'?'me':m[1]==='seu oponente'?'opp':m[1]?'both':m[2]==='compra'?x.who||'me':'me'})],
- // buscar no baralho
+ // Energias
+ [/^search your deck for up to 2 basic energy cards of different types,? reveal them,? and put 1 of them into your hand/,()=>({op:'crispin'})],
+ [/^attach the other to (?:1|one) of your pokemon/,()=>null],
+ [re(`search your deck for (?:up to )?${NUM} basic ${TYP}energy(?: cards?)?(?: of different types)?,? (?:reveal (?:it|them),? )?(?:and )?attach (?:it|them) to (?:(?:1|one) of )?(this pokemon|your (?:benched |active )?pokemon)(?: in any way you like)?`),m=>({op:'attach',src:'deck',n:numOf(m[1]),t:typeL(m[2]),to:tgtOf(m[3])})],
+ [re(`attach (?:up to )?${NUM} basic ${TYP}energy(?: cards?)? from your (discard pile|hand) to (?:(?:1|one) of )?(this pokemon|your (?:benched |active )?pokemon)(?: in any way you like)?`),m=>({op:'attach',src:/discard/.test(m[3])?'discard':'hand',n:numOf(m[1]),t:typeL(m[2]),to:tgtOf(m[4])})],
+ [re(`discard (all|${NUM.slice(1,-1)}) ${TYP}energy(?: cards?)? from this pokemon`),m=>({op:'discEn',n:m[1]==='all'?99:numOf(m[1]),t:typeL(m[2]),from:'self'})],
+ [re(`discard (all|${NUM.slice(1,-1)}) ${TYP}energy(?: cards?)? from ${OPPA}`),m=>({op:'discEn',n:m[1]==='all'?99:numOf(m[1]),t:typeL(m[2]),from:'oppActive'})],
+ [re(`move (?:up to )?(all|${NUM.slice(1,-1)}) ${TYP}energy(?: cards?)? from (?:(?:1|one) of )?your benched pokemon to your active pokemon`),m=>({op:'moveEn',n:m[1]==='all'?99:numOf(m[1]),t:typeL(m[2]),from:'bench',to:'active'})],
+ [re(`move (?:up to )?(all|${NUM.slice(1,-1)}) ${TYP}energy(?: cards?)? from (?:(?:1|one) of )?your pokemon to (?:another of your pokemon|1 of your other pokemon)`),m=>({op:'moveEn',n:m[1]==='all'?99:numOf(m[1]),t:typeL(m[2]),from:'any',to:'any'})],
+ // buscar / olhar o baralho / descarte
  [re(`search your deck for (?:up to )?${NUM} ${SRCH_EN},? (?:reveal (?:it|them),? )?(?:and )?put (?:it|them) (into your hand|onto your bench)`),m=>({op:'search',n:numOf(m[1]),kind:m[2],dest:/bench/.test(m[3])?'bench':'hand'})],
  [re(`procure (?:no|em) seu baralho (?:por )?(?:ate )?${NUM} ${SRCH_PT},? (?:revele-as,? |mostre-as,? )?(?:e )?coloque-as? (na (?:sua )?mao|no (?:seu )?banco|em seu banco)`),m=>({op:'search',n:numOf(m[1]),kind:m[2],dest:/banco/.test(m[3])?'bench':'hand'})],
+ [re(`look at the top ${NUM} cards? of your deck`),m=>({op:'look',n:numOf(m[1])})],
+ [re(`(?:you may )?(?:choose|reveal)? ?(?:up to )?(any number of|${NUM.slice(1,-1)}) ${SRCH_EN} (?:you find there|of them|among them),? (?:reveal (?:it|them),? )?(?:and )?put (?:it|them) into your hand`),m=>({op:'lookTake',n:m[1]==='any number of'?99:numOf(m[1]),kind:m[2]})],
+ [re(`put (any number of|${NUM.slice(1,-1)}) of them into your hand`),m=>({op:'lookTake',n:m[1]==='any number of'?99:numOf(m[1]),kind:'card'})],
+ [/^(?:shuffle the other cards (?:back )?into your deck|put the other cards on the bottom of your deck in any order)/,()=>({op:'shufDeck'})],
+ [re(`(put|shuffle) (?:up to )?${NUM} (?:in any combination of pokemon and basic energy cards|pokemon and\\/or basic energy cards|${SRCH_EN}) from your discard pile into your (hand|deck)`),m=>({op:'recover',n:numOf(m[2]),kind:m[3]||'pokemon+energy',dest:m[4]})],
+ [re(`put ${NUM} ${SRCH_EN} from your discard pile into your hand`),m=>({op:'recover',n:numOf(m[1]),kind:m[2],dest:'hand'})],
  [/^(?:shuffle your deck|embaralhe (?:o )?seu baralho)(?: afterward)?/,()=>({op:'shufDeck'})],
- // curar e trocar
- [re(`heal ${NUM} damage from (?:1|one) of your pokemon`),m=>({op:'heal',n:numOf(m[1])})],[re(`heal ${NUM} damage from your active pokemon`),m=>({op:'heal',n:numOf(m[1]),active:true})],
+ [re(`discard the top ${NUM} cards? of (your|your opponent's) deck`),m=>({op:'mill',n:numOf(m[1]),who:/opponent/.test(m[2])?'opp':'me'})],
+ // curar
+ [re(`heal (all|${NUM.slice(1,-1)}) damage from this pokemon`),m=>({op:'heal',n:m[1]==='all'?9999:numOf(m[1]),self:true})],
+ [re(`heal (all|${NUM.slice(1,-1)}) damage from (?:1|one) of your pokemon`),m=>({op:'heal',n:m[1]==='all'?9999:numOf(m[1])})],[re(`heal ${NUM} damage from your active pokemon`),m=>({op:'heal',n:numOf(m[1]),active:true})],
+ [re(`heal ${NUM} damage from each of your pokemon`),m=>({op:'heal',n:numOf(m[1]),each:true})],
  [re(`cure ${NUM} (?:pontos )?de dano de (?:1|um) dos seus pokemon`),m=>({op:'heal',n:numOf(m[1])})],[re(`cure ${NUM} (?:pontos )?de dano do seu pokemon ativo`),m=>({op:'heal',n:numOf(m[1]),active:true})],
- [/^switch your active pokemon with (?:1|one) of your benched pokemon|^troque (?:o )?seu pokemon ativo por (?:1|um) dos seus pokemon no banco/,()=>({op:'switch'})],
+ // trocar
+ [/^switch your active pokemon with (?:1|one) of your benched pokemon|^troque (?:o )?seu pokemon ativo por (?:1|um) dos seus pokemon no banco|^switch this pokemon with (?:1|one) of your benched pokemon/,()=>({op:'switch'})],
+ [re(`switch (?:1|one) of your benched ${TYP}pokemon(?:,? except (?:any )?([a-z0-9' -]+?),)? with your active pokemon`),m=>({op:'switch',t:typeL(m[1]),except:m[2]||''})],
+ [/^switch (?:in )?(?:1|one) of your opponent's benched pokemon (?:to the active spot|with (?:their|his or her) active pokemon)/,()=>({op:'gust'})],
+ [/^switch out your opponent's active pokemon to the bench|^your opponent switches (?:their|his or her) active pokemon with (?:1|one) of (?:their|his or her) benched pokemon/,()=>({op:'oppSwitch'})],
+ [/^put this pokemon and all attached cards into your hand/,()=>({op:'selfToHand'})],
 ];
+function tgtOf(s){return/this pokemon/.test(s)?'self':/benched/.test(s)?'bench':/active/.test(s)?'active':'any'}
 const FXC=new Map();
 function textFx(text){text=String(text||'');if(FXC.has(text))return FXC.get(text);const steps=[],rest=[];
- const t=strip(text).replace(/\s+/g,' ').replace(/’/g,"'").trim();
- for(const raw of t.split(/(?<=[.!])\s+/)){let s=raw.replace(/[.!]+$/,'').trim();if(!s)continue;const x={who:''},got=[];
-  while(s){let hit=false;for(const[r,f]of FXRULES){const m=s.match(r);if(!m||!m[0])continue;const st=f(m,x);if(st)got.push(st);s=s.slice(m[0].length).trim();hit=true;break}if(!hit)break}
+ const t=strip(text).replace(/\s+/g,' ').replace(/[’‘]/g,"'").trim();
+ for(const raw of t.split(/(?<=[.!)])\s+/)){let s=raw.replace(/[.!)]+$/,'').replace(/^\(/,'').trim();if(!s)continue;const x={who:'',cond:''},got=[];
+  while(s){let hit=false;for(const[r,f]of FXRULES){const m=s.match(r);if(!m||!m[0])continue;const st=f(m,x);if(st===false)continue;if(st){if(x.cond)st.cond=x.cond;got.push(st)}s=s.slice(m[0].length).replace(/^[.]\s*/,'').trim();hit=true;break}if(!hit)break}
   if(s)rest.push(raw.replace(/[.!]+$/,'').trim());else steps.push(...got)}
  const out={steps,rest:rest.map(r=>{const i=t.indexOf(r);return i<0?r:text.slice(i,i+r.length)})};
  out.full=!!steps.length&&!rest.length;FXC.set(text,out);return out}
 const whoL=(P,w)=>w==='both'?[P,other(P)]:w==='opp'?[other(P)]:[P];
 function srchFilter(k){k=strip(k);const ek=k.match(/\{([a-z])\}|(grass|fire|water|lightning|psychic|fighting|darkness|metal)/),et=ek?(ek[1]?ek[1].toUpperCase():TM[ek[2]]):'';
+ if(k==='pokemon+energy')return c=>D(c).kind==='pokemon'||(D(c).kind==='energy'&&D(c).basic);
  if(/energ/.test(k))return /basic|basica/.test(k)?c=>D(c).kind==='energy'&&D(c).basic&&(!et||D(c).provides===et):c=>D(c).kind==='energy';
  if(/pokemon tool/.test(k))return c=>D(c).sub==='Tool';
  if(/pokemon/.test(k))return /basic/.test(k)?c=>isBasic(D(c)):c=>D(c).kind==='pokemon';
  if(/item/.test(k))return c=>D(c).sub==='Item';if(/support|apoiad/.test(k))return c=>D(c).sub==='Supporter';
  if(/stadium|estadio/.test(k))return c=>D(c).sub==='Stadium';if(/trainer|treinad/.test(k))return c=>D(c).kind==='trainer';return()=>true}
-async function runSteps(P,steps,src){const O=other(P);freshReset();let first=true;
- for(const st of steps){let ok=true;
+const basicEn=t=>c=>D(c).kind==='energy'&&D(c).basic&&(!t||D(c).provides===t);
+/* escolha do alvo para ligar uma Energia: prioriza quem passa a poder atacar */
+const enScore=e=>x=>{const d=SD(x),l=D(e).provides||'C';return(bestPay(d,[...eL(x),l])>bestPay(d,eL(x))?20:0)+(helps(d,eL(x),l)?8:0)+bestPay(d,eL(x))/50};
+const tgtSlots=(P,to,ctx)=>to==='self'?[ctx.self].filter(Boolean):to==='bench'?P.bench:to==='active'?[P.active].filter(Boolean):inplay(P);
+const hitScore=n=>s=>(maxHP(s)-s.dmg<=n?100+(SD(s).ex?20:0):0)+s.dmg/10+(SD(s).ex?5:0);
+function countOf(c,P,O,ctx){const me=ctx.self,op=O.active,en=(s,t)=>s?eL(s).filter(l=>!t||l===t).length:0;
+ switch(c.k){case'enSelf':return en(me,c.t);case'enOpp':return en(op,c.t);case'enMine':return inplay(P).reduce((a,s)=>a+en(s,c.t),0);case'enBoth':return en(P.active)+en(op);
+  case'benchOpp':return O.bench.length;case'benchMine':return P.bench.length;case'benchAll':return P.bench.length+O.bench.length;
+  case'dcSelf':return me?me.dmg/10:0;case'dcOpp':return op?op.dmg/10:0;case'prizeOpp':return 6-O.prizes.length;case'prizeMe':return 6-P.prizes.length;
+  case'heads':return ctx.heads||0;case'handMe':return P.hand.length;case'handOpp':return O.hand.length;case'inplayMe':return inplay(P).length;
+  case'discPoke':return P.discard.filter(x=>D(x).kind==='pokemon'&&(!c.t||D(x).type===c.t)).length;case'discEn':return P.discard.filter(basicEn(c.t)).length}return 0}
+const condOK=(st,ctx)=>!st.cond||(st.cond==='heads'?ctx.coin===true:ctx.coin===false);
+/* moedas e cálculo de dano (antes do dano do ataque) */
+async function preSteps(P,steps,ctx){for(const st of steps){if(!condOK(st,ctx))continue;
+  if(st.op==='coin'){ctx.coin=await flipCoin();ctx.heads=(ctx.heads||0)+(ctx.coin?1:0)}
+  else if(st.op==='coins'){ctx.heads=0;for(let i=0;i<st.n;i++){const h=await flipCoin(`Moeda ${i+1} de ${st.n}`);if(h)ctx.heads++}ctx.coin=ctx.heads>0;log(`${ctx.heads} cara(s) em ${st.n} moedas.`)}
+  else if(st.op==='coinsUntil'){ctx.heads=0;while(await flipCoin('Jogando até sair coroa'))ctx.heads++;ctx.coin=false;log(`${ctx.heads} cara(s) antes da coroa.`)}}}
+function dmgFromSteps(P,a,steps,ctx){const O=other(P),sym=/[×x]/i.test(a.dmg||'');let base=dmgNum(a),noWR=false,nothing=false;
+ for(const st of steps){if(st.op!=='dmg'||!condOK(st,ctx))continue;
+  if(st.nothing)nothing=true;else if(st.noWR)noWR=true;else if(st.add)base+=st.add;
+  else if(st.per){const n=countOf(st.count,P,O,ctx)*st.per;base=sym||!st.more?n:base+n}}
+ return{base:nothing?0:base,noWR,nothing}}
+async function runSteps(P,steps,src,ctx={}){const O=other(P);freshReset();let first=true;
+ for(const st of steps){let ok=true;if(!condOK(st,ctx)||['coin','coins','coinsUntil','dmg'].includes(st.op))continue;
   switch(st.op){
    case'hand2deck':for(const X of whoL(P,st.who)){const h=shuffle(X.hand.splice(0));if(st.bottom)X.deck.unshift(...h);else{X.deck.push(...h);shuffle(X.deck)}log(`${X.name} embaralhou ${h.length} carta(s) da mão no baralho.`)}break;
    case'discardHand':for(const X of whoL(P,st.who)){const n=X.hand.length;X.discard.push(...X.hand.splice(0));log(`${X.name} descartou a mão (${n}).`)}break;
@@ -565,13 +670,52 @@ async function runSteps(P,steps,src){const O=other(P);freshReset();let first=tru
    case'search':{let n=st.n;if(st.dest==='bench'){n=Math.min(n,benchCount(P));if(!n){if(!P.bot)await info('Banco cheio','Não há espaço no Banco.');ok=!first;break}}
     const f=srchFilter(st.kind),pool=P.deck.filter(c=>f(c)&&(st.dest!=='bench'||isBasic(D(c))));
     const ch=await chooseCards(P,pool,0,n,`${src}: escolha até ${n} carta(s)`,c=>want(P,c));
-    for(const c of ch||[]){take(P.deck,c);if(st.dest==='bench')P.bench.push(newSlot(c));else P.hand.push(c)}shuffle(P.deck);
+    for(const c of ch||[]){take(P.deck,c);if(st.dest==='bench'){P.bench.push(newSlot(c))}else P.hand.push(c)}shuffle(P.deck);
     log(ch&&ch.length?`${P.name} pegou ${ch.map(c=>c.name).join(', ')} do baralho.`:`${P.name} não pegou nada do baralho.`);break}
+   case'look':ctx.look=P.deck.slice(-st.n);log(`${P.name} olhou as ${ctx.look.length} cartas de cima do baralho.`);break;
+   case'lookTake':{const f=srchFilter(st.kind),pool=(ctx.look||[]).filter(f);const ch=await chooseCards(P,pool,0,Math.min(st.n,pool.length),`${src}: escolha até ${Math.min(st.n,pool.length)} carta(s)`,c=>want(P,c));
+    for(const c of ch||[])P.hand.push(take(P.deck,c));shuffle(P.deck);ctx.look=null;if(ch&&ch.length)log(`${P.name} pegou ${ch.map(c=>c.name).join(', ')}.`);break}
    case'shufDeck':shuffle(P.deck);break;
-   case'heal':{const pool=st.active?[P.active].filter(s=>s&&s.dmg):inplay(P).filter(s=>s.dmg);if(!pool.length){ok=!first;break}
-    const s=pool.length===1?pool[0]:await chooseSlot(P,pool,`Curar ${st.n} de qual Pokémon?`,s=>s.dmg);s.dmg=Math.max(0,s.dmg-st.n);log(`${top(s).name} curou ${st.n}.`);break}
-   case'switch':{if(!P.bench.length){if(!P.bot)await info('Sem Banco','Você não tem Pokémon no Banco.');ok=!first;break}
-    const s=await chooseSlot(P,P.bench,'Novo Pokémon Ativo',s=>bestPay(SD(s),eL(s)),first&&!P.bot);if(!s){ok=false;break}swapActive(P,s);log(`${top(s).name} agora é o Ativo.`);break}}
+   case'crispin':{const pool=P.deck.filter(basicEn(''));if(!pool.length){if(!P.bot)await info(src,'Não há Energia básica no baralho.');break}
+    const a=(await chooseCards(P,pool,0,1,`${src}: 1ª Energia básica`,c=>want(P,c)))||[];
+    const b=a.length?(await chooseCards(P,pool.filter(c=>D(c).provides!==D(a[0]).provides),0,1,`${src}: Energia de outro tipo`,c=>want(P,c)))||[]:[];
+    const got=[...a,...b];for(const c of got)take(P.deck,c);shuffle(P.deck);if(!got.length)break;
+    let toHand=got[0];if(got.length===2){const h=await chooseCards(P,got,1,1,'Qual vai para a mão? A outra será ligada.',c=>-Math.max(0,...inplay(P).map(s=>enScore(c)(s))));toHand=h[0]}
+    P.hand.push(toHand);log(`${P.name} colocou ${toHand.name} na mão.`);
+    const other1=got.find(c=>c!==toHand);if(other1){const s=await chooseSlot(P,inplay(P),`Ligar ${other1.name} em…`,enScore(other1));s.energy.push(other1);log(`${P.name} ligou ${other1.name} a ${top(s).name}.`)}break}
+   case'attach':{const from=st.src==='deck'?P.deck:st.src==='discard'?P.discard:P.hand,pool=from.filter(basicEn(st.t)),tg=tgtSlots(P,st.to,ctx);
+    if(!pool.length||!tg.length){if(!P.bot)await info(src,`Não há Energia${st.t?' '+TY[st.t][0]:''} básica ${st.src==='deck'?'no baralho':st.src==='discard'?'no descarte':'na mão'} ou alvo válido.`);ok=!first&&true;if(st.src==='deck')shuffle(P.deck);if(first)ok=false;break}
+    const ch=await chooseCards(P,pool,first&&st.src!=='deck'?1:0,st.n,`${src}: escolha até ${st.n} Energia(s)`,c=>want(P,c),first&&st.src!=='deck');if(!ch){ok=false;break}
+    for(const e of ch){const s=tg.length===1?tg[0]:await chooseSlot(P,tg,`Ligar ${e.name} em…`,enScore(e));s.energy.push(take(from,e));log(`${P.name} ligou ${e.name} a ${top(s).name}.`)}
+    if(st.src==='deck')shuffle(P.deck);if(!ch.length&&first)ok=false;break}
+   case'discEn':{const s=st.from==='self'?ctx.self:O.active;if(!s||!s.energy.length)break;const own=st.from==='self'?P:O;const pool=s.energy.filter(c=>!st.t||(D(c).provides||'C')===st.t);
+    const n=Math.min(st.n,pool.length);const ch=n>=pool.length?pool:await chooseCards(P,pool,n,n,`Descarte ${n} Energia(s) de ${top(s).name}`,c=>st.from==='self'?-1:1);
+    for(const c of ch)own.discard.push(take(s.energy,c));if(ch.length)log(`${ch.length} Energia(s) descartada(s) de ${top(s).name}.`);break}
+   case'moveEn':{const froms=(st.from==='bench'?P.bench:inplay(P)).filter(s=>s.energy.some(c=>!st.t||(D(c).provides||'C')===st.t));if(!froms.length){ok=!first;break}
+    const a=await chooseSlot(P,froms,'Mover Energia de…',s=>s===P.active?-1:s.energy.length,first&&!P.bot);if(!a){ok=false;break}
+    const pool=a.energy.filter(c=>!st.t||(D(c).provides||'C')===st.t),k=Math.min(st.n,pool.length);const ch=k>=pool.length?pool:await chooseCards(P,pool,1,k,'Quais Energias?',()=>1);
+    const tos=st.to==='active'?[P.active]:inplay(P).filter(s=>s!==a);const b=tos.length===1?tos[0]:await chooseSlot(P,tos,'Para qual Pokémon?',s=>s===P.active?5:1);
+    for(const c of ch)b.energy.push(take(a.energy,c));log(`${P.name} moveu ${ch.length} Energia(s) para ${top(b).name}.`);break}
+   case'recover':{const f=srchFilter(st.kind),pool=P.discard.filter(f);if(!pool.length){if(!P.bot&&first)await info(src,'Não há cartas válidas no descarte.');ok=!first;break}
+    const ch=await chooseCards(P,pool,first?1:0,st.n,`${src}: escolha até ${st.n} carta(s) do descarte`,c=>want(P,c),first);if(!ch){ok=false;break}
+    for(const c of ch){take(P.discard,c);(st.dest==='deck'?P.deck:P.hand).push(c)}if(st.dest==='deck')shuffle(P.deck);if(ch.length)log(`${P.name} recuperou ${ch.map(c=>c.name).join(', ')}.`);break}
+   case'mill':for(const X of whoL(P,st.who)){const k=Math.min(st.n,X.deck.length);X.discard.push(...X.deck.splice(X.deck.length-k,k));log(`${X.name} descartou ${k} carta(s) do topo do baralho.`)}break;
+   case'heal':{if(st.each){for(const s of inplay(P))s.dmg=Math.max(0,s.dmg-st.n);log(`${P.name} curou ${st.n} de cada Pokémon.`);break}
+    const pool=st.self?[ctx.self].filter(s=>s&&s.dmg):st.active?[P.active].filter(s=>s&&s.dmg):inplay(P).filter(s=>s.dmg);if(!pool.length){ok=!first;break}
+    const s=pool.length===1?pool[0]:await chooseSlot(P,pool,`Curar qual Pokémon?`,s=>s.dmg);const h=Math.min(s.dmg,st.n);s.dmg-=h;log(`${top(s).name} curou ${h}.`);break}
+   case'switch':{const pool=P.bench.filter(s=>(!st.t||SD(s).type===st.t)&&(!st.except||norm(top(s).name)!==norm(st.except)));
+    if(!pool.length){if(!P.bot&&first)await info('Sem Banco','Você não tem Pokémon válido no Banco.');ok=!first;break}
+    const s=await chooseSlot(P,pool,'Novo Pokémon Ativo',s=>bestPay(SD(s),eL(s)),first&&!P.bot);if(!s){ok=false;break}swapActive(P,s);ctx.newActive=s;log(`${top(s).name} agora é o Ativo.`);break}
+   case'gust':{if(!O.bench.length){ok=!first;break}const s=await chooseSlot(P,O.bench,'Escolha o Pokémon do Banco do oponente',bossScore(P,O));swapActive(O,s);log(`${top(s).name} de ${O.name} foi puxado para o Ativo.`);break}
+   case'oppSwitch':{if(!O.bench.length)break;const s=await chooseSlot(O,O.bench,'Escolha seu novo Pokémon Ativo',x=>bestPay(SD(x),eL(x))*2+maxHP(x)/10-x.dmg/5);swapActive(O,s);log(`${O.name} trocou o Ativo por ${top(s).name}.`);break}
+   case'selfToHand':{const s=ctx.self;if(!s)break;P.hand.push(...s.cards,...s.energy,...s.tools);if(P.active===s)P.active=null;else take(P.bench,s);log(`${top(s).name} voltou para a mão com as cartas ligadas.`);break}
+   case'snipe':case'dc':{const pool=st.tgt==='active'?[O.active]:st.tgt==='benchAll'?O.bench:st.tgt==='bench1'?O.bench:inplay(O);const n=st.op==='dc'?st.n*10:st.n;if(!pool.length||!pool[0])break;
+    const list=st.tgt==='benchAll'?pool:[pool.length===1?pool[0]:await chooseSlot(P,pool,`${src}: ${n} de dano em…`,hitScore(n))];
+    for(const s of list){const x=st.op==='snipe'&&s===O.active?finalDmg(ctx.self||P.active,s,n).x:n;s.dmg+=x;log(`${top(s).name} recebeu ${x} de dano.`)}break}
+   case'selfDmg':if(ctx.self){ctx.self.dmg+=st.n;log(`${top(ctx.self).name} causou ${st.n} de dano a si mesmo.`)}break;
+   case'cond':{const s=st.tgt==='oppActive'?O.active:st.tgt==='newActive'?ctx.newActive:ctx.self;if(s&&(st.tgt!=='newActive'||s===P.active))for(const c of st.c)applyCond(s,c);break}
+   case'tmp':{const s=st.tgt==='oppActive'?O.active:ctx.self;if(!s)break;s.tmp=(s.tmp||[]).concat({k:st.k,n:st.n,name:st.name,from:S.turn,until:S.turn+(st.tgt==='self'&&st.k!=='shield'?2:1)});
+    log(`${top(s).name}: ${st.k==='noAtk'?'não pode atacar no próximo turno':st.k==='noRet'?'não pode recuar no próximo turno':st.k==='noUse'?'não pode usar '+st.name+' no próximo turno':st.n>=9999?'evita todo o dano no próximo turno':'recebe '+st.n+' a menos de dano no próximo turno'}.`);break}}
   if(!ok&&first)return false;first=false;render()}
  return true}
 /* nota do robô para um efeito lido do texto: quanto melhora a mão */
@@ -580,20 +724,47 @@ function fxScore(P,O,fx){if(!fx.full)return 0;let h=P.hand.length-1,sc=0;
   if(st.op==='hand2deck'||st.op==='discardHand'){if(me)h=0;if(st.who!=='me')sc+=O.hand.length>=6?2:0}
   else if(st.op==='draw'&&me)h+=Math.min(st.n,P.deck.length);else if(st.op==='drawTo'&&me)h=Math.max(h,st.n);else if(st.op==='drawPrize'&&me)h+=P.prizes.length;
   else if(st.op==='discardN')h-=st.n;else if(st.op==='search')sc+=P.deck.some(srchFilter(st.kind))?4:-2;
-  else if(st.op==='heal')sc+=inplay(P).some(s=>s.dmg>=st.n)?3:-2;else if(st.op==='switch')sc-=2}
+  else if(st.op==='crispin')sc+=P.deck.some(basicEn(''))?6:-2;else if(st.op==='attach')sc+=(st.src==='deck'?P.deck:st.src==='discard'?P.discard:P.hand).some(basicEn(st.t))?5:-2;
+  else if(st.op==='recover')sc+=P.discard.some(srchFilter(st.kind))?3:-2;else if(st.op==='gust')sc+=O.bench.some(s=>bossScore(P,O)(s)>=100)?6:-1;
+  else if(st.op==='heal')sc+=inplay(P).some(s=>s.dmg>=Math.min(st.n,60))?3:-2;else if(st.op==='switch')sc-=2;else sc+=1}
  const g=h-(P.hand.length-1);return sc+(g>=4?7:g>=2?5:g>=1?3:g<0?-3:0)}
+/* ---------- Condições Especiais ---------- */
+const CONDPT={poison:'Envenenado',burn:'Queimado',asleep:'Adormecido',paralyzed:'Paralisado',confused:'Confuso'};
+function applyCond(s,c){s.st=s.st||{};if(c==='poison')s.st.poison=10;else if(c==='burn')s.st.burn=true;else{s.st.rot=c;s.st.t=S.turn}log(`${top(s).name} agora está ${CONDPT[c]}.`)}
+const clearCond=s=>{if(s){s.st={};s.tmp=[]}};
+const condList=s=>{const st=s.st||{};return[st.poison&&'poison',st.burn&&'burn',st.rot].filter(Boolean)};
+const tmpOn=(s,k)=>(s.tmp||[]).find(t=>t.k===k&&S.turn>t.from&&S.turn<=t.until);
+const cantAttack=s=>{const r=(s.st||{}).rot;return r==='asleep'?'está Adormecido':r==='paralyzed'?'está Paralisado':tmpOn(s,'noAtk')?'não pode atacar neste turno':''};
+const cantRetreat=s=>{const r=(s.st||{}).rot;return r==='asleep'?'está Adormecido':r==='paralyzed'?'está Paralisado':tmpOn(s,'noRet')?'não pode recuar neste turno':''};
+/* checagem entre turnos */
+async function checkup(){const ended=S.p[S.cur];
+ for(const X of S.p){const s=X.active;if(!s||!s.st)continue;const st=s.st,nm=top(s).name;
+  if(st.poison){s.dmg+=st.poison;log(`${nm} (Envenenado) recebeu ${st.poison} de dano.`)}
+  if(st.burn){s.dmg+=20;log(`${nm} (Queimado) recebeu 20 de dano.`);render();if(await flipCoin(`${nm}: Queimado`)){st.burn=false;log(`${nm} não está mais Queimado.`)}}
+  if(st.rot==='asleep'){render();if(await flipCoin(`${nm}: Adormecido`)){st.rot=null;log(`${nm} acordou.`)}}
+  else if(st.rot==='paralyzed'&&X===ended&&st.t<S.turn){st.rot=null;log(`${nm} não está mais Paralisado.`)}}
+ render();await checkKOs()}
 
+/* Habilidades que disparam ao jogar o Pokémon da mão (no Banco ou evoluindo), ex.: Meowth ex "Last-Ditch Catch" */
+const TRIG_RE=/^when you play this pokemon from your hand (onto your bench|to evolve (?:1 of )?your pokemon) during your turn,? (?:you may )?/;
+function trigOf(ab){if(!ab)return null;const t=strip(ab.text).replace(/\s+/g,' ').replace(/[’‘]/g,"'").trim(),m=t.match(TRIG_RE);if(!m)return null;
+ const body=String(ab.text).slice(m[0].length).replace(/^\s*/,'');return{how:/bench/.test(m[1])?'bench':'evolve',fx:textFx(body.charAt(0).toUpperCase()+body.slice(1))}}
+async function flushTrig(){const q=S.trig||[];S.trig=[];
+ for(const{P,s,how}of q){if(S.over||!inplay(P).includes(s))continue;const ab=SD(s).ability,tg=trigOf(ab);if(!tg||tg.how!==how||!tg.fx.steps.length)continue;
+  if(!P.bot){const v=await modal(ab.name,`<p>${esc(ab.text)}</p>`,[{label:`Usar ${ab.name}`,val:1,cls:'pri'},{label:'Não usar',val:0,cls:'ghost'}],{lock:true});if(!v)continue}
+  else if(fxScore(P,other(P),tg.fx)<=0&&!tg.fx.steps.some(x=>x.op==='search'))continue;
+  log(`${top(s).name} usou ${ab.name}.`);await runSteps(P,tg.fx.steps,ab.name,{self:s});await notAuto(P,ab.name,tg.fx.rest);render()}}
 async function playTrainer(P,c,tgt){const d=D(c),O=other(P);
  if(d.sub==='Supporter'&&(S.f.supporter||S.turn===1))return false;
  if(d.sub==='Stadium'&&S.f.stadium)return false;
  take(P.hand,c);
  if(d.sub==='Tool'){const s=tgt||await chooseSlot(P,inplay(P).filter(s=>!s.tools.length),`Ligar ${c.name} em…`,s=>s===P.active?2:1,true);if(!s){P.hand.push(c);return false}s.tools.push(c);log(`${P.name} ligou ${c.name} a ${top(s).name}.`);return true}
- if(d.sub==='Stadium'){if(S.stadium)S.stadium.o.discard.push(S.stadium.c);S.stadium={c,o:P};S.f.stadium=true;log(`${P.name} jogou o Estádio ${c.name}.`);if(!textFx(d.text).full)addPend(P,c.name+' (Estádio)',d.text);return true}
+ if(d.sub==='Stadium'){if(S.stadium)S.stadium.o.discard.push(S.stadium.c);S.stadium={c,o:P};S.f.stadium=true;log(`${P.name} jogou o Estádio ${c.name}.`);return true}
  if(d.sub==='Supporter')S.f.supporter=true;
  log(`${P.name} jogou ${c.name}.`);
  const ok=await(FX[d.effect]||FX.manual)(P,O,c);
  if(ok===false){P.hand.push(c);if(d.sub==='Supporter')S.f.supporter=false;log(`${c.name} não teve efeito e voltou para a mão.`);return false}
- P.discard.push(c);return true}
+ P.discard.push(c);await flushTrig();return true}
 
 /* ---------- habilidades, ataque, recuo ---------- */
 async function useAbility(P,s){const ab=SD(s).ability;if(!ab||s.abil)return false;
@@ -604,27 +775,33 @@ async function useAbility(P,s){const ab=SD(s).ability;if(!ab||s.abil)return fals
    if(!t)break;t.energy.push(take(P.discard,e));did=true;log(`${top(s).name} usou ${ab.name}: ${e.name} → ${top(t).name}.`)}
   if(!did)return false}
  else if(ab.code==='draw'){const n=+ab.n||1;draw(P,n);log(`${top(s).name} usou ${ab.name} e comprou ${n}.`)}
- else{const fx=textFx(ab.text);
-  if(fx.steps.length&&(fx.full||!P.bot)){log(`${top(s).name} usou ${ab.name}.`);const ok=await runSteps(P,fx.steps,ab.name);if(ok===false)return false;if(fx.rest.length&&!P.bot){addPend(P,ab.name,fx.rest.join('. '))}if(fx.rest.length&&!P.bot)await info(ab.name,`Parte foi automática. Aplique o resto pelo botão AÇÕES: <i>${esc(fx.rest.join('. '))}</i>`)}
-  else{if(P.bot)return false;addPend(P,ab.name,ab.text);await info(ab.name,esc(ab.text||'')+' — aplique o efeito com AÇÕES.');log(`${P.name} usou ${ab.name} (manual).`)}}
+ else{const fx=textFx(ab.text);if(!fx.steps.length||(P.bot&&!fx.full)||isPassive(ab)||trigOf(ab)){if(!P.bot)await info(ab.name,'O app ainda não sabe aplicar esta Habilidade.');return false}
+  log(`${top(s).name} usou ${ab.name}.`);const ok=await runSteps(P,fx.steps,ab.name,{self:s});if(ok===false)return false;await notAuto(P,ab.name,fx.rest)}
  s.abil=true;return true}
 async function attack(P,i){const s=P.active,a=(SD(s).attacks||[])[i],O=other(P);if(!a||!O.active)return;
- let base=dmgNum(a);
- if(!P.bot&&/[+x×]/i.test(a.dmg||'')){const v=await askNumber(`Dano de ${a.name}`,base,a.text||'Informe o dano base (antes de Fraqueza).');if(v===null)return;base=v}
- const t=O.active;const{x,note}=finalDmg(s,t,base);
- t.dmg+=x;S.f.attacked=true;log(`${top(s).name} usou ${a.name}: ${x} de dano em ${top(t).name}${note}.`);render();
- await checkKOs();if(S.over)return;
- const afx=textFx(a.text);
- if(a.text&&afx.steps.length&&(afx.full||!P.bot)){await runSteps(P,afx.steps,a.name);render();await checkKOs();if(S.over)return}
- if(!P.bot&&a.text&&!afx.full){addPend(P,a.name,afx.rest.join('. ')||a.text);const v=await modal(`${a.name}`,`<p>${esc(a.text)}</p><p class="hint">${afx.steps.length?'Parte do efeito já foi aplicada; o resto não é automático.':'Efeitos extras do ataque não são automáticos.'} Se precisar, aplique-os com AÇÕES e depois encerre o turno.</p>`,[{label:'Encerrar turno',val:'end',cls:'red'},{label:'Aplicar efeitos antes',val:null,cls:'ghost'}],{lock:true});if(v!=='end'){render();return}}
+ const why=cantAttack(s);if(why){if(!P.bot)await info('Não pode atacar',`${top(s).name} ${why}.`);return}
+ if(tmpOn(s,'noUse')&&norm(tmpOn(s,'noUse').name)===norm(a.name)){if(!P.bot)await info('Não pode atacar',`${top(s).name} não pode usar ${a.name} neste turno.`);return}
+ S.f.attacked=true;
+ if((s.st||{}).rot==='confused'){log(`${top(s).name} está Confuso.`);if(!await flipCoin(`${top(s).name}: Confuso`)){s.dmg+=30;log(`Coroa: ${top(s).name} recebeu 30 de dano e o ataque falhou.`);render();await checkKOs();if(!S.over)await endTurn();return}}
+ const fx=textFx(a.text),ctx={self:s,def:O.active,heads:0};
+ await preSteps(P,fx.steps,ctx);
+ const{base,noWR,nothing}=dmgFromSteps(P,a,fx.steps,ctx),t=O.active;
+ if(nothing){log(`${top(s).name} usou ${a.name}, mas o ataque não fez nada.`);render();await endTurn();return}
+ const{x,note}=noWR?{x:Math.max(0,base),note:' (sem Fraqueza/Resistência)'}:finalDmg(s,t,base);
+ if(x>0||dmgNum(a)>0||/[+×x]/i.test(a.dmg||'')){t.dmg+=x;log(`${top(s).name} usou ${a.name}: ${x} de dano em ${top(t).name}${note}.`)}else log(`${top(s).name} usou ${a.name}.`);
+ render();
+ if(fx.steps.length)await runSteps(P,fx.steps,a.name,ctx);
+ render();await checkKOs();if(S.over)return;
+ await notAuto(P,a.name,fx.rest);
  await endTurn()}
 const retreatCost=s=>{const ms=modsOf(s).filter(m=>m.stat==='retreat');if(ms.some(m=>m.set===0))return 0;return Math.max(0,(+(SD(s).retreat??1)||0)+ms.reduce((a,m)=>a+(m.add||0),0))};
 /* dano final: bônus do atacante antes de Fraqueza/Resistência, redução do defensor depois */
 function finalDmg(att,def,base){let x=base,note='';const ad=SD(att),dd=SD(def);if(x<=0)return{x:0,note};
  for(const m of modsOf(att))if(m.stat==='dmgOut'&&(!m.vsEx||dd.ex)){x+=m.add;note+=` (+${m.add} ${m.src})`}
  if(dd.weakness&&dd.weakness===ad.type){x*=2;note+=' (Fraqueza ×2)'}if(dd.resistance&&dd.resistance===ad.type){x=Math.max(0,x-30);note+=' (Resistência −30)'}
- for(const m of modsOf(def))if(m.stat==='dmgIn'){x=Math.max(0,x+m.add);note+=` (${m.add} ${m.src})`}return{x,note}}
-async function retreat(P){const s=P.active,cost=retreatCost(s);
+ for(const m of modsOf(def))if(m.stat==='dmgIn'){x=Math.max(0,x+m.add);note+=` (${m.add} ${m.src})`}
+ const sh=tmpOn(def,'shield');if(sh){x=Math.max(0,x-sh.n);note+=sh.n>=9999?' (dano evitado)':` (−${sh.n})`}return{x,note}}
+async function retreat(P){const s=P.active,cost=retreatCost(s);const why=cantRetreat(s);if(why){if(!P.bot)await info('Não pode recuar',`${top(s).name} ${why}.`);return false}
  const nb=await chooseSlot(P,P.bench,'Recuar para qual Pokémon?',x=>bestPay(SD(x),eL(x))*2+maxHP(x)/10-x.dmg/10,true);if(!nb)return false;
  if(cost){const pay=await chooseCards(P,s.energy,cost,cost,`Descarte ${cost} Energia(s) para recuar`,c=>-1,true);if(!pay)return false;for(const c of pay)P.discard.push(take(s.energy,c))}
  swapActive(P,nb);S.f.retreat=true;log(`${P.name} recuou ${top(s).name}; ${top(nb).name} é o novo Ativo.`);return true}
@@ -639,15 +816,14 @@ async function checkKOs(){
  for(const X of S.p)if(!X.active){const s=await chooseSlot(X,X.bench,'Escolha seu novo Pokémon Ativo',x=>bestPay(SD(x),eL(x))*2+maxHP(x)/10-x.dmg/5,false);take(X.bench,s);X.active=s;log(`${X.name} promoveu ${top(s).name}.`)}
  render()}
 /* ---------- turnos ---------- */
-async function beginTurn(){if(S.over)return;const P=S.p[S.cur];S.turn++;S.f={};S.pend=[];inplay(P).forEach(s=>s.abil=false);freshReset();
- if(!P.bot&&S.stadium&&!textFx(D(S.stadium.c).text).full)S.pend.push({name:S.stadium.c.name+' (Estádio)',text:D(S.stadium.c).text||''});
+async function beginTurn(){if(S.over)return;const P=S.p[S.cur];S.turn++;S.f={};S.trig=[];inplay(P).forEach(s=>s.abil=false);freshReset();
  if(!draw(P,1)){render();return endGame(other(P),`${P.name} não tinha cartas para comprar`)}
  const nc=P.hand[P.hand.length-1];log(`Turno ${S.turn}: ${P.name} comprou uma carta${P.bot?'':' ('+nc.name+')'}.`);render();
  if(P.bot)banner('Turno do oponente · comprou 1 carta',1300);else{banner(`Seu turno · você comprou ${nc.name}`,1800);const h=$('#hand');h.scrollTo?.({left:h.scrollWidth,behavior:'smooth'})}
  if(P.bot){S.busy=true;await botTurn();S.busy=false;render()}}
-async function endTurn(){if(S.over)return;S.cur^=1;await beginTurn()}
+async function endTurn(){if(S.over)return;await checkup();if(S.over)return;S.cur^=1;await beginTurn()}
 
-async function botTurn(){const P=S.p[1],O=S.p[0],step=async()=>{render();await wait(550)};await step();
+async function botTurn(){const P=S.p[1],O=S.p[0],step=async()=>{render();await wait(550);await flushTrig()};await step();
  for(const s of inplay(P)){const ab=SD(s).ability;if(!ab||s.abil)continue;if(ab.code==='draw'||(ab.code==='manual'&&fxScore(P,O,textFx(ab.text))>0)){await useAbility(P,s);await step()}}
  const sup=bestSupporter(P,O,false);if(sup){await playTrainer(P,sup);await step();if(S.over)return}
  const tried=new Set();for(let k=0;k<14;k++){const it=bestItem(P,O,tried);if(!it)break;tried.add(it.uid);if(await playTrainer(P,it))tried.delete(it.uid);await step();if(S.over)return}
@@ -658,7 +834,7 @@ async function botTurn(){const P=S.p[1],O=S.p[0],step=async()=>{render();await w
  const e=bestEnergy(P);if(e){attachEnergy(P,e.c,e.s);await step()}
  for(const c of P.hand.filter(c=>D(c).sub==='Tool'))if(P.active&&!P.active.tools.length){await playTrainer(P,c);await step();break}
  const a0=P.active;if(a0&&bestPay(SD(a0),eL(a0))<=0){const nb=P.bench.filter(s=>bestPay(SD(s),eL(s))>0);if(nb.length){
-  if(!S.f.retreat&&a0.energy.length>=retreatCost(a0)){await retreat(P);await step()}
+  if(!S.f.retreat&&!cantRetreat(a0)&&a0.energy.length>=retreatCost(a0)){await retreat(P);await step()}
   else{const sw=P.hand.find(c=>D(c).effect==='switch');if(sw){await playTrainer(P,sw);await step()}}}}
  const late=bestSupporter(P,O,true);if(late){await playTrainer(P,late);await step();if(S.over)return}
  if(S.turn>1){const i=bestAttack(P,O);if(i!==null){await attack(P,i);return}}
@@ -683,7 +859,7 @@ function bestEnergy(P){if(S.f.energy)return null;let best=null,bs=-99;
   for(const s of inplay(P)){const sd=SD(s),have=eL(s),b0=bestPay(sd,have),b1=bestPay(sd,[...have,l]);let sc=(s===P.active?3:0);
    if(b1>b0)sc+=20+b1/10;else if(helps(sd,have,l))sc+=8+Math.max(0,...(sd.attacks||[]).map(dmgNum))/30;else sc-=5;
    if(sc>bs){bs=sc;best={c,s}}}}return best}
-function bestAttack(P,O){const a=P.active,t=O.active;if(!a||!t)return null;let bi=null,bs=-1;
+function bestAttack(P,O){const a=P.active,t=O.active;if(!a||!t||cantAttack(a))return null;let bi=null,bs=-1;
  (SD(a).attacks||[]).forEach((at,i)=>{if(!canPay(eL(a),at.cost))return;const x=effDmg(a,t,at);const sc=x+(x>=maxHP(t)-t.dmg?1000:0);if(sc>bs){bs=sc;bi=i}});return bi}
 
 /* ---------- início ---------- */
@@ -691,7 +867,7 @@ function mkPlayer(name,list,bot){const deck=[];for(const e of list)for(let i=0;i
 async function startGame(){
  const L=[parseList($('#d0').value),parseList($('#d1').value)];ensure(L[0]);ensure(L[1]);
  for(let i=0;i<2;i++)if(!L[i].some(e=>isBasic(DB[e.key]))){await info('Deck incompleto',`${i?'O deck do robô':'Seu deck'} não tem nenhum Pokémon Básico reconhecido. Busque os dados das cartas ou corrija no editor.`);return}
- S={p:[mkPlayer('Você',L[0],false),mkPlayer('Robô',L[1],true)],turn:0,cur:0,f:{},log:[],over:false,busy:true,stadium:null,pend:[]};
+ S={p:[mkPlayer('Você',L[0],false),mkPlayer('Robô',L[1],true)],turn:0,cur:0,f:{},log:[],over:false,busy:true,stadium:null,trig:[]};
  $('#setup').hidden=true;$('#game').hidden=false;document.body.classList.add('playing');window.scrollTo(0,0);render();
  S.cur=await coinFlip();log(S.cur?'Moeda: o robô começa.':'Moeda: você começa.');
  const mul=[0,0];
@@ -723,7 +899,7 @@ function render(){if(!S.p)return;const[M,B]=S.p;
  $('#stad').innerHTML=S.stadium?faceHTML(S.stadium.c):'<div class="empty">Sem estádio</div>';
  $('#so').textContent=B.prizes.length;$('#sm').textContent=M.prizes.length;
  $('#so').classList.toggle('on',!S.over&&S.cur===1);$('#sm').classList.toggle('on',!S.over&&S.cur===0);
- $('#endb').disabled=!myTurn()||S.busy;$('#toolb').classList.toggle('on',myTurn()&&!!(S.pend&&S.pend.length));
+ $('#endb').disabled=!myTurn()||S.busy;
  if(myTurn()&&M.active&&!S.f.attacked&&S.turn>1&&(SD(M.active).attacks||[]).some(a=>canPay(eL(M.active),a.cost)))$('#ma .cd')?.classList.add('ready')}
 let banT;
 function banner(t,ms=1500){const b=$('#banner');if(!b)return;b.textContent=t;b.classList.add('on');clearTimeout(banT);if(ms)banT=setTimeout(()=>b.classList.remove('on'),ms)}
@@ -750,7 +926,7 @@ function endGame(W,why){if(S.over)return;S.over=true;log(`${W.name} venceu: ${wh
  v.onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;v.remove();if(b.dataset.v==='again')startGame();else showSetup()};$('#game').append(v)}
 
 const lockedWhy=()=>!myTurn()?'Espere o seu turno.':S.f.attacked?'Você já atacou; encerre o turno.':'';
-function trainerBlock(d){if(d.sub==='Supporter'){if(S.turn===1)return'Quem começa não joga Apoiador no 1º turno.';if(S.f.supporter)return'Você já jogou um Apoiador neste turno.'}
+function trainerBlock(d){if(d.kind==='trainer'&&d.sub!=='Stadium'&&d.sub!=='Tool'&&(!d.effect||d.effect==='manual')&&!textFx(d.text).steps.length)return'O app ainda não sabe aplicar esta carta';if(d.sub==='Supporter'){if(S.turn===1)return'Quem começa não joga Apoiador no 1º turno.';if(S.f.supporter)return'Você já jogou um Apoiador neste turno.'}
  if(d.sub==='Stadium'&&S.f.stadium)return'Você já jogou um Estádio neste turno.';return''}
 async function handAct(i){const P=S.p[0],c=P.hand[i];if(!c)return;const d=D(c),can=myTurn()&&!S.f.attacked,b=[];
  if(d.kind==='pokemon'){if(isBasic(d))b.push({label:'Colocar no Banco',val:'bench',cls:'pri',dis:!can||P.bench.length>=5});else{b.push({label:'Evoluir',val:'evo',cls:'pri',dis:!can||!evoTargets(P,c).length});if(benchFromHand(d))b.push({label:bfhOK(P,d)?`${d.ability.name}: colocar no Banco`:`${d.ability.name}: precisa de ${bfhNeed(d)}`,val:'bfh',cls:'pri',dis:!can||P.bench.length>=5||!bfhOK(P,d)})}}
@@ -761,7 +937,8 @@ async function handAct(i){const P=S.p[0],c=P.hand[i];if(!c)return;const d=D(c),c
  try{if(v==='bench')benchBasic(P,c);else if(v==='bfh')benchByAbility(P,c);
   else if(v==='evo'){const s=await chooseSlot(P,evoTargets(P,c),'Evoluir qual Pokémon?',()=>1,true);if(s)evolve(P,c,s)}
   else if(v==='en'){const s=await chooseSlot(P,inplay(P),`Ligar ${c.name} em…`,()=>1,true);if(s)attachEnergy(P,c,s)}
-  else if(v==='play'){await playTrainer(P,c);await checkKOs()}}
+  else if(v==='play'){await playTrainer(P,c);await checkKOs()}
+  await flushTrig()}
  finally{S.busy=false;render()}}
 async function dropAct(i,el){const P=S.p[0],c=P.hand[i];if(!c)return;const d=D(c),w=lockedWhy();if(w){await info('Agora não',w);return}
  const z=el.dataset.z||el.dataset.drop||'',slot=z==='ma'?P.active:/^mb\d$/.test(z)?P.bench[+z.slice(2)]:null;
@@ -773,42 +950,18 @@ async function dropAct(i,el){const P=S.p[0],c=P.hand[i];if(!c)return;const d=D(c
     if(!s&&t.length)s=await chooseSlot(P,t,'Evoluir qual Pokémon?',()=>1,true);
     if(s)evolve(P,c,s);else if(!t.length)await info('Não dá para evoluir',S.turn<=2?'Ninguém evolui no primeiro turno.':`Nenhum Pokémon em jogo pode evoluir para ${c.name} agora (precisa de ${D(c).evolvesFrom||'?'} que não entrou neste turno). Para Estágio 2 direto, use Doce Raro.`)}}
   else if(d.kind==='energy'){if(S.f.energy)await info('Energia','Você já ligou uma Energia neste turno.');else{const s=slot||await chooseSlot(P,inplay(P),`Ligar ${c.name} em…`,()=>1,true);if(s)attachEnergy(P,c,s)}}
-  else{const why=trainerBlock(d);if(why)await info('Agora não',why);else{await playTrainer(P,c,d.sub==='Tool'&&slot&&!slot.tools.length?slot:null);await checkKOs()}}}
+  else{const why=trainerBlock(d);if(why)await info('Agora não',why);else{await playTrainer(P,c,d.sub==='Tool'&&slot&&!slot.tools.length?slot:null);await checkKOs()}}
+  await flushTrig()}
  finally{S.busy=false;render()}}
 async function slotAct(P,idx){const s=idx==='a'?P.active:P.bench[idx];if(!s)return;const mine=!P.bot,d=SD(s),can=mine&&myTurn()&&!S.f.attacked,b=[];
- if(mine&&idx==='a'){(d.attacks||[]).forEach((a,i)=>b.push({label:`Atacar: ${a.name}${a.dmg?' · '+a.dmg:''}`,val:'a'+i,cls:'red',dis:!can||S.turn===1||!canPay(eL(s),a.cost)}));
-  b.push({label:`Recuar (custo ${retreatCost(s)})`,val:'ret',dis:!can||S.f.retreat||!P.bench.length||s.energy.length<retreatCost(s)})}
- if(mine&&d.ability&&d.ability.name&&!setupActive(d)&&!benchFromHand(d))b.push(isPassive(d.ability)?{label:`Habilidade: ${d.ability.name} (sempre ativa)`,val:'ab',dis:true}:{label:`Habilidade: ${d.ability.name}`,val:'ab',dis:!can||s.abil});
+ if(mine&&idx==='a'){(d.attacks||[]).forEach((a,i)=>b.push({label:`Atacar: ${a.name}${a.dmg?' · '+a.dmg:''}`,val:'a'+i,cls:'red',dis:!can||S.turn===1||!canPay(eL(s),a.cost)||!!cantAttack(s)}));
+  b.push({label:`Recuar (custo ${retreatCost(s)})`,val:'ret',dis:!can||!!cantRetreat(s)||S.f.retreat||!P.bench.length||s.energy.length<retreatCost(s)})}
+ if(mine&&d.ability&&d.ability.name&&!setupActive(d)&&!benchFromHand(d)){const ab=d.ability,auto=['attach_discard','draw'].includes(ab.code)||textFx(ab.text).steps.length;b.push(isPassive(ab)?{label:`Habilidade: ${ab.name} (sempre ativa)`,val:'ab',dis:true}:trigOf(ab)?{label:`Habilidade: ${ab.name} (ao jogar da mão)`,val:'ab',dis:true}:!auto?{label:`Habilidade: ${ab.name} (o app ainda não aplica)`,val:'ab',dis:true}:{label:`Habilidade: ${ab.name}`,val:'ab',dis:!can||s.abil})}
  b.push({label:'Fechar',val:null,cls:'ghost'});
  const v=await modal(top(s).name+(P.bot?' (robô)':''),detailHTML(top(s),s)+(mine&&idx==='a'&&S.turn===1?'<p class="hint">Quem começa não ataca no 1º turno.</p>':''),b);if(!v)return;S.busy=true;
  try{if(v==='ret')await retreat(P);else if(v==='ab'){await useAbility(P,s);await checkKOs()}else if(v[0]==='a')await attack(P,+v.slice(1))}
  finally{S.busy=false;render()}}
 async function showPile(P){await modal(`Descarte — ${P.bot?'Robô':'Você'}`,P.discard.length?`<div class="pick">${P.discard.map(c=>`<div>${faceHTML(c)}</div>`).join('')}</div>`:'<p class="hint">Vazio.</p>',[{label:'Fechar',val:1}])}
-async function tools(){const P=S.p[0],O=S.p[1],lab=s=>inplay(P).includes(s)?'Você':'Robô';
- if(!myTurn()||!S.pend.length){const v=await modal('Ações manuais',`<p>${!myTurn()?'Espere o seu turno.':'Nenhuma carta pediu um efeito manual agora.'}</p><p class="hint">Pelas regras, você só compra no início do turno ou quando uma carta mandar. As ações manuais ficam liberadas só quando você joga uma carta, Habilidade, ataque ou Estádio cujo efeito o app não faz sozinho.</p>`,[{label:'Jogar moeda',val:'coin'},{label:'Fechar',val:null,cls:'ghost'}]);
-  if(v==='coin'){S.busy=true;try{await flipCoin()}finally{S.busy=false;render()}}return}
- const pend=S.pend.map((x,i)=>`<div class="ab"><b>${esc(x.name)}</b>${x.text?`<p>${esc(x.text)}</p>`:''}</div>`).join('');
- const v=await modal('Ações manuais',`<p class="hint">Aplique só o que o efeito abaixo pede e toque em Concluir efeito.</p>${pend}`,[{label:'Concluir efeito',val:'done',cls:'pri'},
-  {label:'Comprar cartas',val:'draw'},{label:'Buscar no baralho',val:'search'},{label:'Pegar do descarte',val:'disc'},{label:'Descartar da mão',val:'dh'},
-  {label:'Colocar dano',val:'dmg'},{label:'Curar dano',val:'heal'},{label:'Mover Energia',val:'move'},{label:'Descartar Energia',val:'den'},
-  {label:'Energia do descarte',val:'aden'},{label:'Trocar Ativo',val:'swap'},{label:'Embaralhar mão e comprar',val:'shuf'},{label:'Descartar mão e comprar',val:'dhd'},{label:'Comprar até ter X na mão',val:'dto'},{label:'Jogar moeda',val:'coin'},{label:'Fechar',val:null,cls:'ghost'}],{grid:true});
- if(!v)return;if(v==='done'){log(`Efeito concluído: ${S.pend.map(x=>x.name).join(', ')}.`);S.pend=[];render();return}S.busy=true;
- try{switch(v){
-  case'draw':{const n=await askNumber('Comprar quantas cartas?',1,'',[1,2,3,4,5,6,7,8],1);if(n)await runSteps(P,[{op:'draw',who:'me',n}],'Ações');break}
-  case'dto':{const n=await askNumber('Comprar até ter quantas na mão?',6,'',[4,5,6,7,8],1);if(n!==null)await runSteps(P,[{op:'drawTo',who:'me',n}],'Ações');break}
-  case'dhd':{const n=await askNumber('Descartar a mão e comprar quantas?',7,'',[3,4,5,6,7,8],1);if(n!==null)await runSteps(P,[{op:'discardHand',who:'me'},{op:'draw',who:'me',n}],'Ações');break}
-  case'search':{const ch=await chooseCards(P,[...P.deck].sort((a,b)=>a.name.localeCompare(b.name)),0,1,'Buscar no baralho',()=>1,true);for(const c of ch||[])P.hand.push(take(P.deck,c));shuffle(P.deck);if(ch&&ch[0])log(`Você pegou ${ch[0].name} do baralho e embaralhou.`);break}
-  case'disc':{const ch=await chooseCards(P,P.discard,0,1,'Pegar do descarte',()=>1,true);for(const c of ch||[]){P.hand.push(take(P.discard,c));log(`Você pegou ${c.name} do descarte.`)}break}
-  case'dh':{const ch=await chooseCards(P,P.hand,0,P.hand.length,'Descartar da mão',()=>1,true);for(const c of ch||[])P.discard.push(take(P.hand,c));if(ch&&ch.length)log(`Você descartou ${ch.length} carta(s).`);break}
-  case'dmg':case'heal':{const s=await chooseSlot(P,v==='dmg'?[...inplay(P),...inplay(O)]:inplay(P),v==='dmg'?'Colocar dano em…':'Curar qual Pokémon?',()=>1,true,lab);if(!s)break;const n=await askNumber(v==='dmg'?'Quanto de dano?':'Curar quanto?',30);if(n===null)break;
-   s.dmg=v==='dmg'?s.dmg+n:Math.max(0,s.dmg-n);log(`${top(s).name}: ${v==='dmg'?'+':'−'}${n} de dano (manual).`);await checkKOs();break}
-  case'move':{const a=await chooseSlot(P,inplay(P).filter(s=>s.energy.length),'Mover Energia de…',()=>1,true);if(!a)break;const e=await chooseCards(P,a.energy,1,1,'Qual Energia?',()=>1,true);if(!e)break;const b=await chooseSlot(P,inplay(P).filter(s=>s!==a),'Para qual Pokémon?',()=>1,true);if(!b)break;b.energy.push(take(a.energy,e[0]));log(`Você moveu ${e[0].name} para ${top(b).name}.`);break}
-  case'den':{const a=await chooseSlot(P,[...inplay(P),...inplay(O)].filter(s=>s.energy.length),'Descartar Energia de…',()=>1,true,lab);if(!a)break;const ow=inplay(P).includes(a)?P:O;const e=await chooseCards(P,a.energy,1,a.energy.length,'Quais Energias?',()=>1,true);for(const c of e||[])ow.discard.push(take(a.energy,c));if(e)log(`${e.length} Energia(s) descartada(s) de ${top(a).name}.`);break}
-  case'aden':{const e=await chooseCards(P,P.discard.filter(c=>D(c).kind==='energy'),1,1,'Energia do descarte',()=>1,true);if(!e||!e.length)break;const s=await chooseSlot(P,inplay(P),'Ligar em…',()=>1,true);if(!s)break;s.energy.push(take(P.discard,e[0]));log(`Você ligou ${e[0].name} do descarte em ${top(s).name}.`);break}
-  case'swap':{const s=await chooseSlot(P,P.bench,'Novo Ativo',()=>1,true);if(s){swapActive(P,s);log(`${top(s).name} agora é seu Ativo (manual).`)}break}
-  case'shuf':{const n=await askNumber('Embaralhar a mão no baralho e comprar quantas?',4,'Use 0 para só embaralhar.',[0,2,3,4,5,6,7,8],1);if(n!==null)await runSteps(P,[{op:'hand2deck',who:'me'},{op:'draw',who:'me',n}],'Ações');break}
-  case'coin':{await flipCoin();break}}}
- finally{S.busy=false;render()}}
 
 /* ---------- toque e arrastar ---------- */
 let drag=null,justDragged=false;
@@ -827,11 +980,10 @@ function endDrag(e,cancel){if(!drag)return;const d=drag;drag=null;if(!d.g)return
 window.addEventListener('pointerup',e=>endDrag(e,false));window.addEventListener('pointercancel',e=>endDrag(e,true));
 $('#hand').addEventListener('touchmove',e=>{if(drag&&drag.g)e.preventDefault()},{passive:false});
 $('#endb').onclick=async()=>{if(!myTurn()||S.busy)return;S.busy=true;log('Você encerrou o turno.');try{await endTurn()}finally{S.busy=false;render()}};
-$('#toolb').onclick=()=>{if(!S.busy&&!S.over)tools()};
 $('#logb').onclick=()=>modal('Registro',`<ol class="lg" reversed>${S.log.slice().reverse().map(l=>`<li>${esc(l)}</li>`).join('')}</ol>`,[{label:'Fechar',val:1}]);
 $('#stad').onclick=()=>{if(S.stadium)modal(S.stadium.c.name,detailHTML(S.stadium.c),[{label:'Fechar',val:1}])};
-$('#menub').onclick=async()=>{if(!S.p||!$('#modal').hidden)return;const v=await modal('Menu','',[{label:'Registro da partida',val:'log'},{label:'Ações manuais',val:'tools',dis:S.busy||S.over},{label:'Desistir e voltar aos decks',val:'quit',cls:'red'},{label:'Fechar',val:null,cls:'ghost'}]);
- if(v==='log')$('#logb').click();else if(v==='tools')tools();else if(v==='quit'&&await modal('Sair da partida?','<p>A partida atual será perdida.</p>',[{label:'Sair',val:1,cls:'red'},{label:'Continuar jogando',val:null,cls:'ghost'}]))showSetup()};
+$('#menub').onclick=async()=>{if(!S.p||!$('#modal').hidden)return;const v=await modal('Menu','',[{label:'Registro da partida',val:'log'},{label:'Desistir e voltar aos decks',val:'quit',cls:'red'},{label:'Fechar',val:null,cls:'ghost'}]);
+ if(v==='log')$('#logb').click();else if(v==='quit'&&await modal('Sair da partida?','<p>A partida atual será perdida.</p>',[{label:'Sair',val:1,cls:'red'},{label:'Continuar jogando',val:null,cls:'ghost'}]))showSetup()};
 
 /* ---------- busca nas APIs ---------- */
 const API='https://api.tcgdex.net/v2/';
