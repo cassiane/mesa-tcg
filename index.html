@@ -112,6 +112,7 @@ details{margin-top:18px;background:#ffffff0d;border-radius:12px;padding:10px 14p
 .mid-l,.mid-r{display:flex;flex-direction:column;gap:8px;align-items:center}
 .hex{width:44px;height:44px;min-height:0;padding:0;clip-path:polygon(25% 3%,75% 3%,100% 50%,75% 97%,25% 97%,0 50%);background:#f3f3f3;color:#23234d;font:800 10px/1 'Saira Semi Condensed',sans-serif;letter-spacing:.02em}
 .hex:active{background:#d8d8ff}
+.hex.on{background:#ffe13b;box-shadow:0 0 14px #ffe13b}
 #stad{--w:calc(min(var(--cw),var(--side) - 12px)*.9);min-height:0;padding:0;background:none}
 #stad .empty{font-size:10px;line-height:1.1;text-align:center;padding:2px}
 .score{display:flex;flex-direction:column;width:min(64px,calc(var(--side) - 8px));border-radius:8px;overflow:hidden;box-shadow:0 4px 10px #0007}
@@ -408,6 +409,8 @@ const myTurn=()=>S.p&&S.cur===0&&!S.over;
 function log(m){S.log.push(m);if(S.log.length>400)S.log.shift();const l=$('#last');if(l)l.textContent=m}
 function draw(P,n){let k=0;for(;k<n&&P.deck.length;k++){const c=P.deck.pop();P.hand.push(c);if(!P.bot&&S.fresh)S.fresh.add(c.uid)}return k}
 const freshReset=()=>{S.fresh=new Set()};
+/* efeitos que o app não automatiza: só eles liberam as ações manuais, e só no seu turno */
+function addPend(P,name,text){if(P.bot||!S.pend)return;S.pend.push({name,text:String(text||'')});render()}
 function swapActive(P,s){const i=P.bench.indexOf(s);if(i<0)return;P.bench[i]=P.active;P.active=s}
 function canEvo(s){return s.played!==S.turn&&S.turn>2}
 const evoTargets=(P,c)=>inplay(P).filter(s=>canEvo(s)&&D(c).evolvesFrom&&norm(top(s).name)===norm(D(c).evolvesFrom));
@@ -459,8 +462,8 @@ const FX={
  pokegear:async P=>{const t7=P.deck.slice(-7);const ch=await chooseCards(P,t7.filter(c=>D(c).sub==='Supporter'),0,1,'Pokégear: escolha 1 Apoiador',()=>1);for(const c of ch||[])P.hand.push(take(P.deck,c));shuffle(P.deck)},
  potion:async P=>{const s=await chooseSlot(P,inplay(P).filter(s=>s.dmg),'Curar 30 de qual Pokémon?',s=>s.dmg,true);if(!s)return false;s.dmg=Math.max(0,s.dmg-30)},
  manual:async(P,O,c)=>{const fx=textFx(D(c).text);
-  if(fx.steps.length&&(fx.full||!P.bot)){const ok=await runSteps(P,fx.steps,c.name);if(ok===false)return false;if(fx.rest.length&&!P.bot)await info(c.name,`Parte do efeito foi automática. Aplique o resto pelo botão AÇÕES: <i>${esc(fx.rest.join('. '))}</i>`);return true}
-  if(!P.bot)await info(c.name,'Este efeito não é automático. Aplique com o botão AÇÕES.')},
+  if(fx.steps.length&&(fx.full||!P.bot)){const ok=await runSteps(P,fx.steps,c.name);if(ok===false)return false;if(fx.rest.length&&!P.bot){addPend(P,c.name,fx.rest.join('. '));await info(c.name,`Parte do efeito foi automática. Aplique o resto pelo botão AÇÕES: <i>${esc(fx.rest.join('. '))}</i>`)}return true}
+  if(!P.bot){addPend(P,c.name,D(c).text);await info(c.name,'Este efeito não é automático. Aplique com o botão AÇÕES.')}},
 };
 /* ---------- efeitos lidos do texto da carta ----------
    Lê o texto (inglês ou português) e transforma em passos: embaralhar a mão no baralho, descartar a mão,
@@ -555,7 +558,7 @@ async function playTrainer(P,c,tgt){const d=D(c),O=other(P);
  if(d.sub==='Stadium'&&S.f.stadium)return false;
  take(P.hand,c);
  if(d.sub==='Tool'){const s=tgt||await chooseSlot(P,inplay(P).filter(s=>!s.tools.length),`Ligar ${c.name} em…`,s=>s===P.active?2:1,true);if(!s){P.hand.push(c);return false}s.tools.push(c);log(`${P.name} ligou ${c.name} a ${top(s).name}.`);return true}
- if(d.sub==='Stadium'){if(S.stadium)S.stadium.o.discard.push(S.stadium.c);S.stadium={c,o:P};S.f.stadium=true;log(`${P.name} jogou o Estádio ${c.name}.`);return true}
+ if(d.sub==='Stadium'){if(S.stadium)S.stadium.o.discard.push(S.stadium.c);S.stadium={c,o:P};S.f.stadium=true;log(`${P.name} jogou o Estádio ${c.name}.`);if(!textFx(d.text).full)addPend(P,c.name+' (Estádio)',d.text);return true}
  if(d.sub==='Supporter')S.f.supporter=true;
  log(`${P.name} jogou ${c.name}.`);
  const ok=await(FX[d.effect]||FX.manual)(P,O,c);
@@ -572,8 +575,8 @@ async function useAbility(P,s){const ab=SD(s).ability;if(!ab||s.abil)return fals
   if(!did)return false}
  else if(ab.code==='draw'){const n=+ab.n||1;draw(P,n);log(`${top(s).name} usou ${ab.name} e comprou ${n}.`)}
  else{const fx=textFx(ab.text);
-  if(fx.steps.length&&(fx.full||!P.bot)){log(`${top(s).name} usou ${ab.name}.`);const ok=await runSteps(P,fx.steps,ab.name);if(ok===false)return false;if(fx.rest.length&&!P.bot)await info(ab.name,`Parte foi automática. Aplique o resto pelo botão AÇÕES: <i>${esc(fx.rest.join('. '))}</i>`)}
-  else{if(P.bot)return false;await info(ab.name,esc(ab.text||'')+' — aplique o efeito com AÇÕES.');log(`${P.name} usou ${ab.name} (manual).`)}}
+  if(fx.steps.length&&(fx.full||!P.bot)){log(`${top(s).name} usou ${ab.name}.`);const ok=await runSteps(P,fx.steps,ab.name);if(ok===false)return false;if(fx.rest.length&&!P.bot){addPend(P,ab.name,fx.rest.join('. '))}if(fx.rest.length&&!P.bot)await info(ab.name,`Parte foi automática. Aplique o resto pelo botão AÇÕES: <i>${esc(fx.rest.join('. '))}</i>`)}
+  else{if(P.bot)return false;addPend(P,ab.name,ab.text);await info(ab.name,esc(ab.text||'')+' — aplique o efeito com AÇÕES.');log(`${P.name} usou ${ab.name} (manual).`)}}
  s.abil=true;return true}
 async function attack(P,i){const s=P.active,a=(SD(s).attacks||[])[i],O=other(P);if(!a||!O.active)return;
  let base=dmgNum(a);
@@ -584,7 +587,7 @@ async function attack(P,i){const s=P.active,a=(SD(s).attacks||[])[i],O=other(P);
  await checkKOs();if(S.over)return;
  const afx=textFx(a.text);
  if(a.text&&afx.steps.length&&(afx.full||!P.bot)){await runSteps(P,afx.steps,a.name);render();await checkKOs();if(S.over)return}
- if(!P.bot&&a.text&&!afx.full){const v=await modal(`${a.name}`,`<p>${esc(a.text)}</p><p class="hint">${afx.steps.length?'Parte do efeito já foi aplicada; o resto não é automático.':'Efeitos extras do ataque não são automáticos.'} Se precisar, aplique-os com AÇÕES e depois encerre o turno.</p>`,[{label:'Encerrar turno',val:'end',cls:'red'},{label:'Aplicar efeitos antes',val:null,cls:'ghost'}],{lock:true});if(v!=='end'){render();return}}
+ if(!P.bot&&a.text&&!afx.full){addPend(P,a.name,afx.rest.join('. ')||a.text);const v=await modal(`${a.name}`,`<p>${esc(a.text)}</p><p class="hint">${afx.steps.length?'Parte do efeito já foi aplicada; o resto não é automático.':'Efeitos extras do ataque não são automáticos.'} Se precisar, aplique-os com AÇÕES e depois encerre o turno.</p>`,[{label:'Encerrar turno',val:'end',cls:'red'},{label:'Aplicar efeitos antes',val:null,cls:'ghost'}],{lock:true});if(v!=='end'){render();return}}
  await endTurn()}
 const retreatCost=s=>+(SD(s).retreat??1)||0;
 async function retreat(P){const s=P.active,cost=retreatCost(s);
@@ -602,7 +605,8 @@ async function checkKOs(){
  for(const X of S.p)if(!X.active){const s=await chooseSlot(X,X.bench,'Escolha seu novo Pokémon Ativo',x=>bestPay(SD(x),eL(x))*2+maxHP(x)/10-x.dmg/5,false);take(X.bench,s);X.active=s;log(`${X.name} promoveu ${top(s).name}.`)}
  render()}
 /* ---------- turnos ---------- */
-async function beginTurn(){if(S.over)return;const P=S.p[S.cur];S.turn++;S.f={};inplay(P).forEach(s=>s.abil=false);freshReset();
+async function beginTurn(){if(S.over)return;const P=S.p[S.cur];S.turn++;S.f={};S.pend=[];inplay(P).forEach(s=>s.abil=false);freshReset();
+ if(!P.bot&&S.stadium&&!textFx(D(S.stadium.c).text).full)S.pend.push({name:S.stadium.c.name+' (Estádio)',text:D(S.stadium.c).text||''});
  if(!draw(P,1)){render();return endGame(other(P),`${P.name} não tinha cartas para comprar`)}
  const nc=P.hand[P.hand.length-1];log(`Turno ${S.turn}: ${P.name} comprou uma carta${P.bot?'':' ('+nc.name+')'}.`);render();
  if(P.bot)banner('Turno do oponente · comprou 1 carta',1300);else{banner(`Seu turno · você comprou ${nc.name}`,1800);const h=$('#hand');h.scrollTo?.({left:h.scrollWidth,behavior:'smooth'})}
@@ -653,7 +657,7 @@ function mkPlayer(name,list,bot){const deck=[];for(const e of list)for(let i=0;i
 async function startGame(){
  const L=[parseList($('#d0').value),parseList($('#d1').value)];ensure(L[0]);ensure(L[1]);
  for(let i=0;i<2;i++)if(!L[i].some(e=>isBasic(DB[e.key]))){await info('Deck incompleto',`${i?'O deck do robô':'Seu deck'} não tem nenhum Pokémon Básico reconhecido. Busque os dados das cartas ou corrija no editor.`);return}
- S={p:[mkPlayer('Você',L[0],false),mkPlayer('Robô',L[1],true)],turn:0,cur:0,f:{},log:[],over:false,busy:true,stadium:null};
+ S={p:[mkPlayer('Você',L[0],false),mkPlayer('Robô',L[1],true)],turn:0,cur:0,f:{},log:[],over:false,busy:true,stadium:null,pend:[]};
  $('#setup').hidden=true;$('#game').hidden=false;document.body.classList.add('playing');window.scrollTo(0,0);render();
  S.cur=await coinFlip();log(S.cur?'Moeda: o robô começa.':'Moeda: você começa.');
  const mul=[0,0];
@@ -685,7 +689,7 @@ function render(){if(!S.p)return;const[M,B]=S.p;
  $('#stad').innerHTML=S.stadium?faceHTML(S.stadium.c):'<div class="empty">Sem estádio</div>';
  $('#so').textContent=B.prizes.length;$('#sm').textContent=M.prizes.length;
  $('#so').classList.toggle('on',!S.over&&S.cur===1);$('#sm').classList.toggle('on',!S.over&&S.cur===0);
- $('#endb').disabled=!myTurn()||S.busy;
+ $('#endb').disabled=!myTurn()||S.busy;$('#toolb').classList.toggle('on',myTurn()&&!!(S.pend&&S.pend.length));
  if(myTurn()&&M.active&&!S.f.attacked&&S.turn>1&&(SD(M.active).attacks||[]).some(a=>canPay(eL(M.active),a.cost)))$('#ma .cd')?.classList.add('ready')}
 let banT;
 function banner(t,ms=1500){const b=$('#banner');if(!b)return;b.textContent=t;b.classList.add('on');clearTimeout(banT);if(ms)banT=setTimeout(()=>b.classList.remove('on'),ms)}
@@ -747,11 +751,14 @@ async function slotAct(P,idx){const s=idx==='a'?P.active:P.bench[idx];if(!s)retu
  finally{S.busy=false;render()}}
 async function showPile(P){await modal(`Descarte — ${P.bot?'Robô':'Você'}`,P.discard.length?`<div class="pick">${P.discard.map(c=>`<div>${faceHTML(c)}</div>`).join('')}</div>`:'<p class="hint">Vazio.</p>',[{label:'Fechar',val:1}])}
 async function tools(){const P=S.p[0],O=S.p[1],lab=s=>inplay(P).includes(s)?'Você':'Robô';
- const v=await modal('Ferramentas','<p class="hint">Ações manuais para efeitos que o app não automatiza.</p>',[
+ if(!myTurn()||!S.pend.length){const v=await modal('Ações manuais',`<p>${!myTurn()?'Espere o seu turno.':'Nenhuma carta pediu um efeito manual agora.'}</p><p class="hint">Pelas regras, você só compra no início do turno ou quando uma carta mandar. As ações manuais ficam liberadas só quando você joga uma carta, Habilidade, ataque ou Estádio cujo efeito o app não faz sozinho.</p>`,[{label:'Jogar moeda',val:'coin'},{label:'Fechar',val:null,cls:'ghost'}]);
+  if(v==='coin'){S.busy=true;try{await flipCoin()}finally{S.busy=false;render()}}return}
+ const pend=S.pend.map((x,i)=>`<div class="ab"><b>${esc(x.name)}</b>${x.text?`<p>${esc(x.text)}</p>`:''}</div>`).join('');
+ const v=await modal('Ações manuais',`<p class="hint">Aplique só o que o efeito abaixo pede e toque em Concluir efeito.</p>${pend}`,[{label:'Concluir efeito',val:'done',cls:'pri'},
   {label:'Comprar cartas',val:'draw'},{label:'Buscar no baralho',val:'search'},{label:'Pegar do descarte',val:'disc'},{label:'Descartar da mão',val:'dh'},
   {label:'Colocar dano',val:'dmg'},{label:'Curar dano',val:'heal'},{label:'Mover Energia',val:'move'},{label:'Descartar Energia',val:'den'},
   {label:'Energia do descarte',val:'aden'},{label:'Trocar Ativo',val:'swap'},{label:'Embaralhar mão e comprar',val:'shuf'},{label:'Descartar mão e comprar',val:'dhd'},{label:'Comprar até ter X na mão',val:'dto'},{label:'Jogar moeda',val:'coin'},{label:'Fechar',val:null,cls:'ghost'}],{grid:true});
- if(!v)return;S.busy=true;
+ if(!v)return;if(v==='done'){log(`Efeito concluído: ${S.pend.map(x=>x.name).join(', ')}.`);S.pend=[];render();return}S.busy=true;
  try{switch(v){
   case'draw':{const n=await askNumber('Comprar quantas cartas?',1,'',[1,2,3,4,5,6,7,8],1);if(n)await runSteps(P,[{op:'draw',who:'me',n}],'Ações');break}
   case'dto':{const n=await askNumber('Comprar até ter quantas na mão?',6,'',[4,5,6,7,8],1);if(n!==null)await runSteps(P,[{op:'drawTo',who:'me',n}],'Ações');break}
