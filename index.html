@@ -253,8 +253,8 @@ const TR=[
  ['potion',/^potion$|^po[cç][aã]o$/,'Item','Cure 30 de dano de 1 dos seus Pokémon.'],
 ];
 const FXCODES=TR.map(t=>t[0]).concat('manual');
-let DB=LS.get('ptcg-db3',{}),UID=0,S={},ENT=[[],[]];
-const saveDB=()=>LS.set('ptcg-db3',DB);
+let DB=(()=>{const n=LS.get('ptcg-db4',null);if(n)return n;const o=LS.get('ptcg-db3',{}),k={};for(const x in o)if(o[x].src==='manual')k[x]=o[x];return k})(),UID=0,S={},ENT=[[],[]];
+const saveDB=()=>LS.set('ptcg-db4',DB);
 
 const SAMPLE=[`Pokémon: 14
 4 Pikachu ex
@@ -702,8 +702,25 @@ function fromPt(c,e){const base={name:e.name,src:'api',api:'pokemontcg.io',reg:S
  if(c.supertype==='Energy'){const basic=st.includes('Basic');return{...base,kind:'energy',basic,provides:basic?eType(c.name):'C',text:(c.rules||[]).join(' ')}}
  const sub=st.includes('Supporter')?'Supporter':st.includes('Stadium')?'Stadium':st.includes('Pokémon Tool')?'Tool':'Item';
  return{...base,kind:'trainer',sub,effect:trCode(e,c),text:(c.rules||[]).join(' ')}}
-async function ptFind(e){const qs=[];if(e.set&&e.num)qs.push(`set.ptcgoCode:${e.set} number:${e.num}`);for(const nm of names(e))qs.push(`name:"${nm.replace(/["\\]/g,'')}"`);
- for(const q of qs){const r=await getJSON(`https://api.pokemontcg.io/v2/cards?q=${encodeURIComponent(q)}&pageSize=6&orderBy=-set.releaseDate`);const c=r&&r.data&&r.data[0];if(c)return fromPt(c,e)}return null}
+const sameName=(e,n)=>names(e).some(x=>norm(x)===norm(n));
+async function ptFind(e){const PT='https://api.pokemontcg.io/v2/cards?pageSize=30&orderBy=-set.releaseDate&q=';
+ if(e.set&&e.num){const r=await getJSON(PT+encodeURIComponent(`set.ptcgoCode:${e.set} number:${e.num}`));const d=(r&&r.data)||[];const c=d.find(c=>sameName(e,c.name))||(d.length===1?d[0]:null);if(c)return fromPt(c,e)}
+ for(const nm of names(e)){const r=await getJSON(PT+encodeURIComponent(`name:"${nm.replace(/["\\]/g,'')}"`));const d=((r&&r.data)||[]).filter(c=>norm(c.name)===norm(nm));
+  const n=parseInt(e.num),c=(!isNaN(n)&&d.find(c=>parseInt(c.number)===n&&(!e.set||String(c.set.ptcgoCode||'').toUpperCase()===e.set.toUpperCase())))||d[0];if(c)return fromPt(c,e)}
+ return null}
+/* todas as versões de uma carta, para escolher a certa */
+async function versions(e){const out=[];
+ for(const nm of names(e)){let br=await getJSON(`${API}en/cards?name=${encodeURIComponent('eq:'+nm)}`);if(!Array.isArray(br)||!br.length)br=await getJSON(`${API}en/cards?name=${encodeURIComponent(nm)}`);
+  for(const b of(Array.isArray(br)?br:[]))if(norm(b.name)===norm(nm)&&b.image)out.push({dex:b.id,img:b.image+'/low.webp',lab:b.id});
+  const r=await getJSON(`https://api.pokemontcg.io/v2/cards?pageSize=40&orderBy=-set.releaseDate&q=${encodeURIComponent(`name:"${nm.replace(/["\\]/g,'')}"`)}`);
+  for(const c of(r&&r.data)||[])if(norm(c.name)===norm(nm)&&c.images)out.push({pt:c,img:c.images.small,lab:`${c.set.ptcgoCode||c.set.id} ${c.number}`});
+  if(out.length)break}
+ return out}
+async function pickVersion(e){status(`Buscando versões de ${e.name}…`);const vs=await versions(e);
+ if(!vs.length){status(`Não achei versões de ${e.name} nas bases.`);return null}status(`${vs.length} versão(ões) de ${e.name}.`);
+ const i=await modal(`Versões de ${e.name}`,`<p class="hint">Toque na versão certa.</p><div class="pick">${vs.map((v,i)=>`<div class="pc" data-i="${i}"><div class="cd im" style="--w:100%"><img src="${esc(v.img)}" alt="" loading="lazy" onerror="this.remove()"></div><small>${esc(v.lab)}</small></div>`).join('')}</div>`,[{label:'Cancelar',val:null,cls:'ghost'}],{onclick:(ev,done)=>{const p=ev.target.closest('.pc');if(p)done(+p.dataset.i)}});
+ if(i===null||i===undefined)return null;const v=vs[i];
+ if(v.pt)return fromPt(v.pt,e);const full=await getJSON(`${API}en/cards/${encodeURIComponent(v.dex)}`);return full&&full.name?fromDex(full,e):null}
 const status=t=>$('#lkst').textContent=t;
 const offStd=d=>!!(d&&d.reg&&/^[A-Z]$/.test(d.reg)&&d.reg<'H'&&!(d.kind==='energy'&&d.basic));
 const illegal=list=>list.filter(e=>offStd(DB[e.key]));
@@ -757,7 +774,8 @@ async function editCard(key){const d=DB[key]||{},ab=d.ability||{},k=d.kind||'pok
   if(kind==='trainer')return{...im,kind,sub:q('f-sub').value,effect:q('f-fx').value,text:q('f-tx').value};
   return{...im,kind,provides:q('f-pr').value,basic:q('f-bs').checked,text:q('f-tx').value}};
  const vis=m=>{const k=m.querySelector('#f-kind').value;m.querySelectorAll('[data-g]').forEach(g=>g.hidden=!g.dataset.g.split(' ').includes(k))};
- const r=await modal(d.name||'Carta',body,[{label:'Salvar',cls:'pri',val:rd},{label:'Buscar de novo na base',val:'re'},{label:'Cancelar',val:null,cls:'ghost'}],{lock:true,init:m=>{vis(m);m.querySelector('#f-kind').onchange=()=>vis(m)}});
+ const r=await modal(d.name||'Carta',body,[{label:'Salvar',cls:'pri',val:rd},{label:'Escolher outra versão da carta',val:'ver'},{label:'Buscar de novo na base',val:'re'},{label:'Cancelar',val:null,cls:'ghost'}],{lock:true,init:m=>{vis(m);m.querySelector('#f-kind').onchange=()=>vis(m)}});
+ if(r==='ver'){const e=[...ENT[0],...ENT[1]].find(x=>x.key===key);if(e){const x=await pickVersion(e);if(x){if(isBasicE(e.name)&&x.kind==='energy'){x.basic=true;x.provides=eType(e.name)}DB[key]={...x,src:'manual'};saveDB();status(`${e.name}: versão salva.`);analyze()}}return}
  if(r==='re'){const e=[...ENT[0],...ENT[1]].find(x=>x.key===key);if(e){status(`Buscando ${e.name}…`);const x=(await dexFind(e))||(await ptFind(e));if(x){DB[key]=x;saveDB();status(`${e.name} atualizada (${x.api}).`)}else status(`${e.name} não foi encontrada nas bases.`);analyze()}return}
  if(r){DB[key]={...r,name:d.name,src:'manual'};saveDB();analyze()}}
 $('#cards').onclick=e=>{const b=e.target.closest('[data-k]');if(b)editCard(b.dataset.k)};
