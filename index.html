@@ -448,7 +448,7 @@ function slotHTML(s,z,mine){const c=top(s),d=D(c),hp=maxHP(s),rem=Math.max(0,hp-
  if(d.img)return`<div class="cd im${mine?' mine':''}" ${attr}><img src="${esc(d.img)}" alt="${esc(c.name)}" draggable="false" ${IMGERR}><span class="fn">${esc(c.name)}</span>${s.dmg?`<div class="hpt">${rem}/${hp}</div>`:''}${over}</div>`;
  return`<div class="cd${mine?' mine':''}" ${attr}><div class="nm">${esc(c.name)}</div><div class="st">${stagePT(d)}${d.mega?' · Mega':d.ex?' · ex':''}</div><div class="hp"><b>${rem}</b>/${hp}</div>${over}</div>`}
 function fxHint(d){if(d.sub!=='Stadium'&&d.sub!=='Tool'&&d.effect&&d.effect!=='manual')return'<p class="hint">Efeito automático.</p>';
- const fx=textFx(d.text);if(d.sub!=='Stadium'&&d.sub!=='Tool'&&fx.steps.length)return`<p class="hint">Efeito ${fx.full?'automático':'parcialmente automático'} (lido do texto da carta)${fx.full?'':': a parte não reconhecida não é aplicada'}.</p>`;
+ const fx=textFx(trText(d));if(d.sub!=='Stadium'&&d.sub!=='Tool'&&fx.steps.length)return`<p class="hint">Efeito ${fx.full?'automático':'parcialmente automático'} (lido do texto da carta)${fx.full?'':': a parte não reconhecida não é aplicada'}.</p>`;
  if(d.sub==='Stadium'||d.sub==='Tool')return'';return'<p class="warn">O app ainda não sabe aplicar o efeito desta carta, então ela não pode ser jogada.</p>'}
 function detailHTML(c,s){const d=D(c);let h=d.imgL||d.img?`<img class="big" src="${esc(d.imgL||d.img)}" alt="${esc(c.name)}" onerror="this.remove()">`:'';
  if(d.guess)h+='<p class="warn">Dados estimados — busque as cartas ou corrija na tela de decks.</p>';
@@ -546,7 +546,7 @@ const FX={
  superrod:async P=>{const ch=await chooseCards(P,P.discard.filter(c=>D(c).kind==='pokemon'||(D(c).kind==='energy'&&D(c).basic)),0,3,'Até 3 cartas para o baralho',c=>want(P,c));for(const c of ch||[])P.deck.push(take(P.discard,c));shuffle(P.deck)},
  pokegear:async P=>{const t7=P.deck.slice(-7);const ch=await chooseCards(P,t7.filter(c=>D(c).sub==='Supporter'),0,1,'Pokégear: escolha 1 Apoiador',()=>1);for(const c of ch||[])P.hand.push(take(P.deck,c));shuffle(P.deck)},
  potion:async P=>{const s=await chooseSlot(P,inplay(P).filter(s=>s.dmg),'Curar 30 de qual Pokémon?',s=>s.dmg,true);if(!s)return false;s.dmg=Math.max(0,s.dmg-30)},
- manual:async(P,O,c)=>{const fx=textFx(D(c).text);if(!fx.steps.length){if(!P.bot)await info(c.name,'O app ainda não sabe aplicar o efeito desta carta.');return false}
+ manual:async(P,O,c)=>{const fx=textFx(trText(D(c)));if(!fx.steps.length){if(!P.bot)await info(c.name,'O app ainda não sabe aplicar o efeito desta carta.');return false}
   const ok=await runSteps(P,fx.steps,c.name,{});if(ok===false)return false;await notAuto(P,c.name,fx.rest);return true},
 };
 /* ---------- efeitos lidos do texto da carta ----------
@@ -590,7 +590,11 @@ const FXRULES=[
  // conectores e frases que não mudam nada
  [/^(?:then|em seguida|depois|entao),?\s*/,()=>null],[/^(?:and|e)\s+/,()=>null],[/^,\s*/,()=>null],[/^if you do,?\s*/,()=>null],[/^se fizer isso,?\s*/,()=>null],
  [/^once during your turn,?\s*(?:you may\s*)?/,()=>null],[/^uma vez durante (?:o )?seu turno,?\s*(?:voce pode\s*)?/,()=>null],[/^you may\s+/,()=>null],
- [/^you may play only 1 supporter card during your turn/,()=>null],[/^voce so pode jogar 1 carta de apoiador durante (?:o )?seu turno/,()=>null],
+ [/^you may play only 1 supporter card during your turn/,()=>null],[/^you may play any number of item cards during your turn/,()=>null],
+ [/^if either player put any cards on the bottom of (?:their|his or her) deck in this way,?\s*/,()=>null],
+ [re(`you can use this card only if you discard (another card|(?:${NUM.slice(1,-1)}) other cards?) from your hand`),m=>({op:'discardN',n:/another/.test(m[1])?1:numOf(m[1].split(' ')[0]),cost:true})],
+ [/^choose (?:1|one) of your basic pokemon in play/,()=>({op:'candy'})],[/^if you have a stage 2 card in your hand that evolves from that pokemon,? put that card onto the basic pokemon to evolve it,? skipping the stage 1/,()=>null],
+ [/^you can't use this card during your first turn or on a basic pokemon that was put into play this turn/,()=>null],[/^voce so pode jogar 1 carta de apoiador durante (?:o )?seu turno/,()=>null],
  [/^\(?you can't use more than 1 [a-z' -]+ ability each turn\)?/,()=>null],[/^\(?don't apply weakness and resistance for benched pokemon\)?/,()=>null],
  [/^\(?your opponent chooses the new active pokemon\)?/,()=>null],[/^your opponent reveals (?:their|his or her) hand/,()=>null],
  [re(`you must discard ${NUM} cards? from your hand in order to use this (?:ability|card)`),m=>({op:'discardN',n:numOf(m[1]),cost:true})],
@@ -650,6 +654,9 @@ const FXRULES=[
  [re(`move (?:up to )?(all|${NUM.slice(1,-1)}) ${TYP}energy(?: cards?)? from (?:(?:1|one) of )?your pokemon to (?:another of your pokemon|1 of your other pokemon)`),m=>({op:'moveEn',n:m[1]==='all'?99:numOf(m[1]),t:typeL(m[2]),from:'any',to:'any'})],
  // buscar / olhar o baralho / descarte
  [re(`search your deck for (?:up to )?${NUM} ${SRCH_EN},? (?:reveal (?:it|them),? )?(?:and )?put (?:it|them) (into your hand|onto your bench)`),m=>({op:'search',n:numOf(m[1]),kind:m[2],dest:/bench/.test(m[3])?'bench':'hand'})],
+ [/^search your deck for (.+?),? (?:reveal (?:it|them),? )?(?:and )?put (?:it|them) (into your hand|onto your bench)/,m=>{const parts=m[1].split(/,? and |, /),items=[];
+   for(const x of parts){const r=x.trim().match(re(`(?:up to )?${NUM} ${SRCH_EN}$`));if(!r)return false;items.push({n:numOf(r[1]),kind:r[2]})}
+   return items.length>1?{op:'searchMulti',items,dest:/bench/.test(m[2])?'bench':'hand'}:false}],
  [re(`procure (?:no|em) seu baralho (?:por )?(?:ate )?${NUM} ${SRCH_PT},? (?:revele-as,? |mostre-as,? )?(?:e )?coloque-as? (na (?:sua )?mao|no (?:seu )?banco|em seu banco)`),m=>({op:'search',n:numOf(m[1]),kind:m[2],dest:/banco/.test(m[3])?'bench':'hand'})],
  [re(`look at the top ${NUM} cards? of your deck`),m=>({op:'look',n:numOf(m[1])})],
  [re(`(?:you may )?(?:choose|reveal)? ?(?:up to )?(any number of|${NUM.slice(1,-1)}) ${SRCH_EN} (?:you find there|of them|among them),? (?:reveal (?:it|them),? )?(?:and )?put (?:it|them) into your hand`),m=>({op:'lookTake',n:m[1]==='any number of'?99:numOf(m[1]),kind:m[2]})],
@@ -658,6 +665,8 @@ const FXRULES=[
  [/^(?:shuffle the other cards and put them on the bottom of your deck|put the other cards on the bottom of your deck(?: in any order)?)/,()=>({op:'lookBottom'})],
  [/^shuffle the other cards (?:back )?into your deck/,()=>({op:'shufDeck'})],
  [re(`(put|shuffle) (?:up to )?${NUM} (?:in any combination of pokemon and basic energy cards|pokemon and\\/or basic energy cards|${SRCH_EN}) from your discard pile into your (hand|deck)`),m=>({op:'recover',n:numOf(m[2]),kind:m[3]||'pokemon+energy',dest:m[4]})],
+ [re(`put (?:a|1) pokemon or (?:a|1) basic energy card from your discard pile into your hand`),()=>({op:'recover',n:1,kind:'pokemon+energy',dest:'hand'})],
+ [re(`search your deck for (?:up to )?${NUM} basic pokemon with (\\d+) hp or less,? (?:reveal (?:it|them),? )?(?:and )?put (?:it|them) (into your hand|onto your bench)`),m=>({op:'search',n:numOf(m[1]),kind:'basic pokemon',maxHp:+m[2],dest:/bench/.test(m[3])?'bench':'hand'})],
  [re(`put ${NUM} ${SRCH_EN} from your discard pile into your hand`),m=>({op:'recover',n:numOf(m[1]),kind:m[2],dest:'hand'})],
  [/^(?:shuffle your deck|embaralhe (?:o )?seu baralho)(?: afterward)?/,()=>({op:'shufDeck'})],
  [re(`discard the top ${NUM} cards? of (your|your opponent's) deck`),m=>({op:'mill',n:numOf(m[1]),who:/opponent/.test(m[2])?'opp':'me'})],
@@ -677,6 +686,7 @@ const FXRULES=[
 function tgtOf(s){if(/this pokemon/.test(s))return{w:'self'};const m=s.match(/^(?:(1|one) of )?your (benched |active )?(.*?)\s*pokemon( ex)?$/)||[];const q=(m[3]||'').trim();
  const ty=q.match(/\{([a-z])\}/),own=q.match(/([a-z0-9' -]+?)'s\b/);
  return{w:/benched/.test(m[2]||'')?'bench':/active/.test(m[2]||'')?'active':'any',one:!!m[1],t:ty?ty[1].toUpperCase():'',basic:/\bbasic\b/.test(q),owner:own?own[1].trim():'',ex:!!m[4]}}
+const trText=d=>(d&&d.text)||'';
 const FXC=new Map();
 function textFx(text){text=String(text||'');if(FXC.has(text))return FXC.get(text);const steps=[],rest=[];
  const t=strip(text).replace(/\s+/g,' ').replace(/[’‘]/g,"'").trim();
@@ -728,10 +738,17 @@ async function runSteps(P,steps,src,ctx={}){const O=other(P);freshReset();let fi
    case'drawTo':for(const X of whoL(P,st.who)){const k=draw(X,Math.max(0,st.n-X.hand.length));log(`${X.name} comprou ${k} carta(s) (até ${st.n} na mão).`)}break;
    case'drawPrize':for(const X of whoL(P,st.who)){const k=draw(X,X.prizes.length);log(`${X.name} comprou ${k} carta(s) (1 por Prêmio).`)}break;
    case'search':{let n=st.n;if(st.dest==='bench'){n=Math.min(n,benchCount(P));if(!n){if(!P.bot)await info('Banco cheio','Não há espaço no Banco.');ok=!first;break}}
-    const f=srchFilter(st.kind),pool=P.deck.filter(c=>f(c)&&(st.dest!=='bench'||isBasic(D(c))));
+    const f=srchFilter(st.kind),pool=P.deck.filter(c=>f(c)&&(!st.maxHp||(+D(c).hp||0)<=st.maxHp)&&(st.dest!=='bench'||isBasic(D(c))));
     const ch=await chooseCards(P,pool,0,n,`${src}: escolha até ${n} carta(s)`,c=>want(P,c));
     for(const c of ch||[]){take(P.deck,c);if(st.dest==='bench'){P.bench.push(newSlot(c))}else P.hand.push(c)}shuffle(P.deck);
     log(ch&&ch.length?`${P.name} pegou ${ch.map(c=>c.name).join(', ')} do baralho.`:`${P.name} não pegou nada do baralho.`);break}
+   case'searchMulti':{const got=[];let room=st.dest==='bench'?benchCount(P):99;
+    for(const it of st.items){const f=srchFilter(it.kind),pool=P.deck.filter(c=>f(c)&&!got.includes(c)&&(st.dest!=='bench'||isBasic(D(c)))),n=Math.min(it.n,room);if(!n)break;
+     const nm=it.kind.replace(/\{([a-z])\}/g,(x,l)=>(TY[l.toUpperCase()]||TY.C)[0]);
+     const ch=await chooseCards(P,pool,0,n,`${src}: ${n>1?'até '+n:'1'} ${nm}`,c=>want(P,c));for(const c of ch||[]){got.push(c);room--}}
+    for(const c of got){take(P.deck,c);if(st.dest==='bench')P.bench.push(newSlot(c));else P.hand.push(c)}shuffle(P.deck);
+    log(got.length?`${P.name} pegou ${got.map(c=>c.name).join(', ')} do baralho.`:`${P.name} não pegou nada do baralho.`);break}
+   case'candy':{const r=await FX.candy(P);if(r===false)ok=false;break}
    case'look':ctx.look=P.deck.slice(-st.n);log(`${P.name} olhou as ${ctx.look.length} cartas de cima do baralho.`);break;
    case'lookTake':{const f=srchFilter(st.kind),pool=(ctx.look||[]).filter(f);const ch=await chooseCards(P,pool,0,Math.min(st.n,pool.length),`${src}: escolha até ${Math.min(st.n,pool.length)} carta(s)`,c=>want(P,c));
     for(const c of ch||[]){P.hand.push(take(P.deck,c));take(ctx.look,c)}if(ch&&ch.length)log(`${P.name} pegou ${ch.map(c=>c.name).join(', ')}.`);break}
@@ -787,7 +804,7 @@ function fxScore(P,O,fx){if(!fx.full)return 0;let h=P.hand.length-1,sc=0;
  for(const st of fx.steps){const me=st.who!=='opp';
   if(st.op==='hand2deck'||st.op==='discardHand'){if(me)h=0;if(st.who!=='me')sc+=O.hand.length>=6?2:0}
   else if(st.op==='draw'&&me)h+=Math.min(st.n,P.deck.length);else if(st.op==='drawTo'&&me)h=Math.max(h,st.n);else if(st.op==='drawPrize'&&me)h+=P.prizes.length;
-  else if(st.op==='discardN')h-=st.n;else if(st.op==='search')sc+=P.deck.some(srchFilter(st.kind))?4:-2;
+  else if(st.op==='discardN')h-=st.n;else if(st.op==='search')sc+=P.deck.some(srchFilter(st.kind))?4:-2;else if(st.op==='searchMulti')sc+=st.items.some(it=>P.deck.some(srchFilter(it.kind)))?5:-2;
   else if(st.op==='crispin')sc+=P.deck.some(basicEn(''))?6:-2;else if(st.op==='attach')sc+=(st.src==='deck'?P.deck:st.src==='discard'?P.discard:P.hand).some(basicEn(st.t))?5:-2;
   else if(st.op==='recover')sc+=P.discard.some(srchFilter(st.kind))?3:-2;else if(st.op==='gust')sc+=O.bench.some(s=>bossScore(P,O)(s)>=100)?6:-1;
   else if(st.op==='heal')sc+=inplay(P).some(s=>s.dmg>=Math.min(st.n,60))?3:-2;else if(st.op==='switch')sc-=2;else sc+=1}
@@ -826,7 +843,7 @@ async function playTrainer(P,c,tgt){const d=D(c),O=other(P);
  if(d.sub==='Stadium'){if(S.stadium)S.stadium.o.discard.push(S.stadium.c);S.stadium={c,o:P};S.f.stadium=true;log(`${P.name} jogou o Estádio ${c.name}.`);return true}
  if(d.sub==='Supporter')S.f.supporter=true;
  log(`${P.name} jogou ${c.name}.`);
- const ok=await(FX[d.effect]||FX.manual)(P,O,c);
+ const ok=await(textFx(trText(d)).steps.length?FX.manual:(FX[d.effect]||FX.manual))(P,O,c);
  if(ok===false){P.hand.push(c);if(d.sub==='Supporter')S.f.supporter=false;log(`${c.name} não teve efeito e voltou para a mão.`);return false}
  P.discard.push(c);await flushTrig();return true}
 
@@ -906,7 +923,7 @@ async function botTurn(){const P=S.p[1],O=S.p[0],step=async()=>{render();await w
 function bestSupporter(P,O,late){if(S.f.supporter||S.turn===1)return null;let best=null,bs=2;
  for(const c of P.hand){const d=D(c);if(d.sub!=='Supporter')continue;const h=P.hand.length-1;let sc=0;
   switch(d.effect){case'research':sc=h<=4?7:2;break;case'iono':sc=(O.hand.length>=6?3:0)+(h<=3?4:0)+(P.prizes.length>=4?1:0);break;case'judge':sc=h<=3?5:1;break;case'arven':sc=5;break;
-   case'boss':sc=late&&O.bench.some(s=>bossScore(P,O)(s)>=100)?10:-1;break;default:sc=d.effect==='manual'?fxScore(P,O,textFx(d.text)):0}
+   case'boss':sc=late&&O.bench.some(s=>bossScore(P,O)(s)>=100)?10:-1;break;default:sc=d.effect==='manual'?fxScore(P,O,textFx(trText(d))):0}
   if(late&&d.effect!=='boss')sc-=3;if(sc>bs){bs=sc;best=c}}return best}
 function bestItem(P,O,tried){let best=null,bs=0;
  for(const c of P.hand){if(tried.has(c.uid))continue;const d=D(c);if(d.kind!=='trainer')continue;let sc=0;
@@ -916,7 +933,7 @@ function bestItem(P,O,tried){let best=null,bs=0;
    case'vessel':sc=P.hand.length>=2&&P.deck.some(x=>D(x).kind==='energy'&&D(x).basic)?4:0;break;
    case'retrieval':sc=P.discard.some(x=>D(x).kind==='energy'&&D(x).basic)?3:0;break;case'stretcher':sc=P.discard.some(x=>D(x).kind==='pokemon')?3:0;break;
    case'superrod':sc=P.discard.filter(x=>D(x).kind==='pokemon').length>=2?2:0;break;case'pokegear':sc=!S.f.supporter&&!P.hand.some(x=>D(x).sub==='Supporter')?4:0;break;
-   case'potion':sc=inplay(P).some(s=>s.dmg>=30)?3:0;break;default:sc=d.effect==='manual'?Math.max(0,fxScore(P,O,textFx(d.text))-2):0}
+   case'potion':sc=inplay(P).some(s=>s.dmg>=30)?3:0;break;default:sc=d.effect==='manual'?Math.max(0,fxScore(P,O,textFx(trText(d)))-2):0}
   if(sc>bs){bs=sc;best=c}}return best}
 function bestEnergy(P){if(S.f.energy)return null;let best=null,bs=-99;
  for(const c of P.hand){const d=D(c);if(d.kind!=='energy')continue;const l=d.provides||'C';
@@ -990,7 +1007,7 @@ function endGame(W,why){if(S.over)return;S.over=true;log(`${W.name} venceu: ${wh
  v.onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;v.remove();if(b.dataset.v==='again')startGame();else showSetup()};$('#game').append(v)}
 
 const lockedWhy=()=>!myTurn()?'Espere o seu turno.':S.f.attacked?'Você já atacou; encerre o turno.':'';
-function trainerBlock(d){if(d.kind==='trainer'&&d.sub!=='Stadium'&&d.sub!=='Tool'&&(!d.effect||d.effect==='manual')&&!textFx(d.text).steps.length)return'O app ainda não sabe aplicar esta carta';if(d.sub==='Supporter'){if(S.turn===1)return'Quem começa não joga Apoiador no 1º turno.';if(S.f.supporter)return'Você já jogou um Apoiador neste turno.'}
+function trainerBlock(d){if(d.kind==='trainer'&&d.sub!=='Stadium'&&d.sub!=='Tool'&&(!d.effect||d.effect==='manual')&&!textFx(trText(d)).steps.length)return'O app ainda não sabe aplicar esta carta';if(d.sub==='Supporter'){if(S.turn===1)return'Quem começa não joga Apoiador no 1º turno.';if(S.f.supporter)return'Você já jogou um Apoiador neste turno.'}
  if(d.sub==='Stadium'&&S.f.stadium)return'Você já jogou um Estádio neste turno.';return''}
 async function handAct(i){const P=S.p[0],c=P.hand[i];if(!c)return;const d=D(c),can=myTurn()&&!S.f.attacked,b=[];
  if(d.kind==='pokemon'){if(isBasic(d))b.push({label:'Colocar no Banco',val:'bench',cls:'pri',dis:!can||P.bench.length>=5});else{b.push({label:'Evoluir',val:'evo',cls:'pri',dis:!can||!evoTargets(P,c).length});if(benchFromHand(d))b.push({label:bfhOK(P,d)?`${d.ability.name}: colocar no Banco`:`${d.ability.name}: precisa de ${bfhNeed(d)}`,val:'bfh',cls:'pri',dis:!can||P.bench.length>=5||!bfhOK(P,d)})}}
