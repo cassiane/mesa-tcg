@@ -145,9 +145,9 @@ details{margin-top:18px;background:#ffffff0d;border-radius:12px;padding:10px 14p
 #banner.on{opacity:1}
 #coinw{position:absolute;inset:0;z-index:8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;background:#0007;pointer-events:none;animation:fadein .3s}
 @keyframes fadein{from{opacity:0}}
-#coinw .stage{width:min(48vw,220px);aspect-ratio:1;perspective:900px;position:relative}
-#coinw .shadow{position:absolute;left:18%;right:18%;bottom:-16%;height:12%;border-radius:50%;background:#000a;filter:blur(6px);animation:shad var(--dur) cubic-bezier(.25,.6,.35,1) forwards}
-#coinw .cf{position:absolute;inset:0;transform-style:preserve-3d;transform:rotateX(var(--end));animation:toss var(--dur) cubic-bezier(.25,.6,.35,1) forwards}
+#coinw .stage{width:min(44vw,200px);margin-top:18vh;aspect-ratio:1;perspective:900px;position:relative}
+#coinw .shadow{position:absolute;left:18%;right:18%;bottom:-16%;height:12%;border-radius:50%;background:#000a;filter:blur(6px)}
+#coinw .cf{position:absolute;inset:0;transform-style:preserve-3d;-webkit-transform-style:preserve-3d}
 #coinw .face{position:absolute;inset:0;border-radius:50%;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:grid;place-items:center;align-content:center;gap:2px;font:800 clamp(24px,7vw,38px)/1 'Saira Semi Condensed',sans-serif;letter-spacing:.04em;border:8px solid;box-shadow:inset 0 0 0 6px #ffffff66,inset 0 -12px 24px #0004,0 0 0 2px #0003}
 #coinw .face svg{width:40%}
 #coinw .h{background:radial-gradient(circle at 35% 30%,#fff6c2,#f5c542 45%,#c8901a);border-color:#e7b23a;color:#6b4200}
@@ -584,9 +584,14 @@ function banner(t,ms=1500){const b=$('#banner');if(!b)return;b.textContent=t;b.c
 const hideBanner=()=>{clearTimeout(banT);$('#banner')?.classList.remove('on')};
 const COIN_H='<svg viewBox="0 0 100 95" aria-hidden="true"><path d="M50 4l12 28 30 3-23 20 7 30-26-16-26 16 7-30-23-20 30-3z" fill="currentColor" opacity=".85"/></svg>',
  COIN_T='<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="33" fill="none" stroke="currentColor" stroke-width="10" opacity=".85"/><circle cx="50" cy="50" r="11" fill="currentColor" opacity=".85"/></svg>';
-async function flipCoin(title='Jogando 1 moeda'){const heads=Math.random()<.5,dur=2600,w=document.createElement('div');w.id='coinw';w.style.setProperty('--dur',dur+'ms');
- w.innerHTML=`<div class="stage"><div class="shadow"></div><div class="cf" style="--end:${heads?1800:1980}deg"><div class="face h">${COIN_H}CARA</div><div class="face t">${COIN_T}COROA</div></div></div><div class="lab" role="status">${esc(title)}…</div>`;
- ($('#game').hidden?document.body:$('#game')).append(w);await wait(dur+200);
+async function flipCoin(title='Jogando 1 moeda'){const heads=Math.random()<.5,dur=3000,w=document.createElement('div');w.id='coinw';w.style.setProperty('--dur',dur+'ms');
+ w.innerHTML=`<div class="stage"><div class="shadow"></div><div class="cf"><div class="face h">${COIN_H}CARA</div><div class="face t">${COIN_T}COROA</div></div></div><div class="lab" role="status">${esc(title)}…</div>`;
+ ($('#game').hidden?document.body:$('#game')).append(w);
+ const end=heads?1800:1980,cf=w.querySelector('.cf'),sh=w.querySelector('.shadow'),up='cubic-bezier(.15,.65,.4,1)',down='cubic-bezier(.6,0,.85,.35)';
+ try{cf.animate([{transform:'translateY(0) rotateX(0deg) scale(1)',easing:up},{transform:`translateY(-130%) rotateX(${end/2}deg) scale(1.35)`,offset:.5,easing:down},{transform:`translateY(0) rotateX(${end}deg) scale(1)`}],{duration:dur,fill:'forwards'});
+  sh.animate([{transform:'scale(1)',opacity:1,easing:up},{transform:'scale(.35)',opacity:.25,offset:.5,easing:down},{transform:'scale(1)',opacity:1}],{duration:dur,fill:'forwards'})}
+ catch(e){cf.style.transform=`rotateX(${end}deg)`}
+ await wait(dur+200);
  const l=w.querySelector('.lab');l.textContent=heads?'CARA!':'COROA!';l.classList.add('res');log(`Moeda: ${heads?'cara':'coroa'}.`);await wait(1400);w.remove();return heads}
 async function coinFlip(){const call=await modal('Decida se quer cara ou coroa.','',[{label:'Cara',val:'h'},{label:'Coroa',val:'t'}],{lock:true});
  const res=(await flipCoin())?'h':'t';
