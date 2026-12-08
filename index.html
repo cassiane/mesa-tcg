@@ -37,27 +37,71 @@ textarea{min-height:230px;resize:vertical;font-size:15px}
 .chip{font-size:13px;padding:2px 8px;border-radius:99px;background:#2a9d8f;white-space:nowrap}.chip.g{background:#b5651d}.chip.bad{background:var(--red)}
 details{margin-top:18px;background:#ffffff0d;border-radius:12px;padding:10px 14px}summary{cursor:pointer;font-weight:500;min-height:32px}
 </style>
+<style>
+.view[hidden],#cards[hidden]{display:none}
+.top{display:flex;align-items:center;gap:10px;margin:0 0 14px}.top h2{flex:1;margin:0;font-size:clamp(22px,5vw,30px);font-weight:800;line-height:1.1;overflow-wrap:anywhere}
+.top .back{min-width:44px;font-size:20px}
+.vsrow{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;margin:18px 0}
+.vs{font:800 22px/1 Rubik,sans-serif;color:var(--yel)}
+.dslot{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 10px;min-height:0}
+.dslot small{color:var(--mute);font-size:13px;text-transform:uppercase;letter-spacing:.06em}.dslot b{font-size:17px;line-height:1.2;overflow-wrap:anywhere}.dslot .meta{font-size:13px}
+.box{width:64px;aspect-ratio:4/5;border-radius:8px;background:linear-gradient(160deg,var(--c1,#2f86d1),var(--c2,#1d4fae));box-shadow:inset -10px 0 0 #0003,0 6px 14px #0006;display:grid;place-items:center;overflow:hidden;position:relative}
+.box img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;opacity:.95}
+#playb{width:100%;min-height:58px;font-size:20px;border-radius:14px}
+.nav2{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(46%,200px),1fr));gap:12px}
+.dtile{display:flex;flex-direction:column;align-items:center;gap:8px;background:#ffffff12;border:2px solid transparent;border-radius:14px;padding:14px 8px;text-align:center;position:relative}
+.dtile.on{border-color:var(--yel)}.dtile b{font-size:15px;line-height:1.2;overflow-wrap:anywhere}.dtile .meta{font-size:12px}
+.dtile .tag{position:absolute;top:6px;right:6px;font-size:11px;font-weight:700;border-radius:99px;padding:1px 7px;background:var(--yel);color:#1d1d1f}.dtile .tag.r{left:6px;right:auto;background:#d24040;color:#fff}
+.dtile.new{background:#ffffff08;border:2px dashed var(--line);justify-content:center;font-weight:700;color:var(--yel)}.dtile.new i{font:800 40px/1 Rubik,sans-serif;font-style:normal}
+.tabs{display:flex;gap:4px;background:#0003;border-radius:12px;padding:4px;margin:0 0 12px;overflow-x:auto}
+.tabs button{flex:1;min-height:48px;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;font-size:13px;text-transform:uppercase;letter-spacing:.04em;padding:4px 6px}
+.tabs button b{font-size:18px}.tabs button.on{background:#ffffff1f;color:var(--yel)}
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(30%,120px),1fr));gap:10px;--w:100%}
+.cg{position:relative;padding:0;background:none;min-height:0;border-radius:8px}
+.cg .n{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);background:#fff;color:#1d1d1f;font-weight:800;font-size:13px;border-radius:99px;min-width:24px;padding:1px 6px;box-shadow:0 2px 6px #0008;z-index:3}
+.cg .chip{position:absolute;top:auto;bottom:16px;right:4px;font-size:10px;z-index:3}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:22px}
+</style>
 <section id="setup">
+ <div id="vHome" class="view">
   <h1>Mesa de Treino <span>Pokémon TCG</span></h1>
-  <p class="lead">Cole a lista exportada do Pokémon TCG Live (botão Exportar no construtor de decks) para você e para o robô. O app busca dados e imagens de cada carta nas bases públicas TCGdex e pokemontcg.io.</p>
-  <div class="decks">
-    <div class="dk"><h2>Seu deck <small id="c0"></small></h2><textarea id="d0" spellcheck="false"></textarea>
-      <div class="row"><label class="file"><button type="button" tabindex="-1">Abrir .txt</button><input type="file" accept=".txt,text/plain" data-t="d0"></label><button type="button" data-clear="d0" class="ghost">Limpar</button></div></div>
-    <div class="dk"><h2>Deck do robô <small id="c1"></small></h2><textarea id="d1" spellcheck="false"></textarea>
-      <div class="row"><label class="file"><button type="button" tabindex="-1">Abrir .txt</button><input type="file" accept=".txt,text/plain" data-t="d1"></label><button type="button" data-clear="d1" class="ghost">Limpar</button></div></div>
+  <p class="lead">Escolha o seu baralho e o do robô, e jogue. Para trazer um baralho, cole a lista exportada no construtor de decks do Pokémon TCG Live.</p>
+  <div class="vsrow">
+   <button type="button" class="dslot" data-go="decks" id="slot0"></button>
+   <span class="vs">VS</span>
+   <button type="button" class="dslot" data-go="decks" id="slot1"></button>
   </div>
-  <p class="hint" id="samp">Listas de exemplo já preenchidas — substitua pelas suas.</p>
-  <div class="go">
-    <button id="lkb">Buscar cartas e imagens</button>
-    <button id="playb" class="pri">Jogar contra o robô</button>
-  </div>
-  <p class="hint" id="lkst">Os dados e imagens ficam salvos neste navegador. Toque numa carta da lista para conferir ou corrigir.</p>
-  <div id="cards"></div>
+  <button id="playb" class="pri">Jogar contra o robô</button>
+  <p class="hint" id="lkst">Os dados e imagens das cartas ficam salvos neste navegador.</p>
+  <div class="nav2"><button type="button" data-go="decks">Meus baralhos</button><button type="button" data-go="imp">Importar baralho</button></div>
   <details><summary>Backup dos dados das cartas (JSON)</summary>
     <p class="hint">Copie para guardar, ou cole dados salvos e carregue.</p>
     <textarea id="bk" style="min-height:120px"></textarea>
     <div class="row"><button id="bkc">Copiar dados atuais</button><button id="bkl">Carregar do campo</button><button id="bkx" class="ghost">Apagar todos os dados</button></div>
   </details>
+ </div>
+ <div id="vDecks" class="view" hidden>
+  <div class="top"><button type="button" class="ghost back" data-go="home" aria-label="Voltar ao início">←</button><h2>Meus baralhos</h2></div>
+  <p class="hint">Toque num baralho para ver as cartas ou escolher quem usa.</p>
+  <div class="dgrid" id="dgrid"></div>
+ </div>
+ <div id="vDeck" class="view" hidden>
+  <div class="top"><button type="button" class="ghost back" data-go="decks" aria-label="Voltar aos baralhos">←</button><h2 id="dname"></h2></div>
+  <p class="hint" id="dmeta"></p><p class="hint" id="dst"></p>
+  <div class="tabs" id="dtabs"></div>
+  <div class="cgrid" id="dcards"></div>
+  <div class="acts" id="dacts"></div>
+ </div>
+ <div id="vImp" class="view" hidden>
+  <div class="top"><button type="button" class="ghost back" data-go="decks" aria-label="Voltar aos baralhos">←</button><h2>Importar baralho</h2></div>
+  <p class="hint">No Pokémon TCG Live, abra o baralho no construtor, toque em Exportar e cole a lista aqui. Também dá para abrir um arquivo .txt.</p>
+  <label>Nome do baralho <input id="impn" placeholder="Ex.: Dragapult ex"></label>
+  <textarea id="impt" spellcheck="false" placeholder="Pokémon: 12&#10;4 Dreepy TWM 128&#10;…" style="margin-top:10px"></textarea>
+  <div class="row"><label class="file"><button type="button" tabindex="-1">Abrir .txt</button><input type="file" accept=".txt,text/plain" id="impf"></label><span class="hint" id="impc"></span></div>
+  <div class="go"><button id="imps" class="pri">Salvar baralho</button></div>
+ </div>
+ <textarea id="d0" hidden></textarea><textarea id="d1" hidden></textarea><span id="c0" hidden></span><span id="c1" hidden></span><div id="cards" hidden></div><button id="lkb" hidden></button>
 </section>
 
 <style>
@@ -1065,21 +1109,21 @@ async function pickVersion(e){status(`Buscando versões de ${e.name}…`);const 
  const i=await modal(`Versões de ${e.name}`,`<p class="hint">Toque na versão certa.</p><div class="pick">${vs.map((v,i)=>`<div class="pc" data-i="${i}"><div class="cd im" style="--w:100%"><img src="${esc(v.img)}" alt="" loading="lazy" onerror="this.remove()"></div><small>${esc(v.lab)}</small></div>`).join('')}</div>`,[{label:'Cancelar',val:null,cls:'ghost'}],{onclick:(ev,done)=>{const p=ev.target.closest('.pc');if(p)done(+p.dataset.i)}});
  if(i===null||i===undefined)return null;const v=vs[i];
  if(v.pt)return fromPt(v.pt,e);const full=await getJSON(`${API}en/cards/${encodeURIComponent(v.dex)}`);return full&&full.name?fromDex(full,e):null}
-const status=t=>$('#lkst').textContent=t;
+const status=t=>{$('#lkst').textContent=t;const d=$('#dst');if(d)d.textContent=t};
 const offStd=d=>!!(d&&d.reg&&/^[A-Z]$/.test(d.reg)&&d.reg<'H'&&!(d.kind==='energy'&&d.basic));
 const illegal=list=>list.filter(e=>offStd(DB[e.key]));
 let looking=false;
-async function lookup(force){if(looking)return;const all=analyze();
+async function lookup(force,ents){if(looking)return;const all=ents||analyze();
  const list=all.filter(e=>{const d=DB[e.key];return d.src!=='manual'&&(force||!(d.src==='api'&&d.img&&d.reg!==undefined))});
  if(!list.length){status('Todas as cartas já têm dados e imagem.');return}
  looking=true;$('#lkb').disabled=true;let done=0,ok=0;const fail=[];
  const work=async e=>{let r=await dexFind(e);if(!r)r=await ptFind(e);if(r){if(isBasicE(e.name)&&r.kind==='energy'){r.basic=true;r.provides=eType(e.name)}DB[e.key]=r;ok++}else fail.push(e.name);done++;status(`Buscando cartas… ${done}/${list.length}`)};
  const q=[...list];await Promise.all([0,1,2,3].map(async()=>{while(q.length)await work(q.shift())}));
- saveDB();analyze();looking=false;$('#lkb').disabled=false;
+ saveDB();analyze();looking=false;$('#lkb').disabled=false;if(VIEW==='deck')renderDeck();if(VIEW==='home')renderHome();
  status(!ok?'Não consegui acessar as bases de cartas. Confira a internet e abra este arquivo direto no navegador (Chrome, Edge, Safari ou Firefox).':`${ok} de ${list.length} carta(s) encontradas.${fail.length?' Não encontradas: '+fail.join(', ')+'. Toque nelas para preencher à mão.':''}`)}
 
 /* ---------- tela de decks ---------- */
-function showSetup(){S={};document.body.classList.remove('playing');$('#vic')?.remove();$('#game').hidden=true;$('#setup').hidden=false;analyze()}
+function showSetup(){S={};document.body.classList.remove('playing');$('#vic')?.remove();$('#game').hidden=true;$('#setup').hidden=false;syncActive();go('home')}
 function analyze(){const all=[];LS.set('ptcg-decks',[$('#d0').value,$('#d1').value]);
  for(let i=0;i<2;i++){ENT[i]=parseList($(`#d${i}`).value);ensure(ENT[i]);const bad=illegal(ENT[i]).reduce((a,e)=>a+e.n,0);$(`#c${i}`).textContent=ENT[i].reduce((a,e)=>a+e.n,0)+' cartas'+(bad?` · ${bad} fora do Standard`:'');for(const e of ENT[i])if(!all.find(x=>x.key===e.key))all.push(e)}
  $('#cards').innerHTML=all.map(e=>{const d=DB[e.key];return`<button type="button" class="cr" data-k="${esc(e.key)}">${d.img?`<img class="th" src="${esc(d.img)}" alt="" loading="lazy" onerror="this.remove()">`:''}<span class="tx">${esc(e.name)}${e.set?` <small class="hint">${esc(e.set)} ${esc(e.num)}</small>`:''}</span><span class="chip${d.guess?' g':''}${offStd(d)?' bad':''}">${offStd(d)?'Fora do Standard ('+esc(d.reg)+')':d.guess?'sem dados':d.kind==='pokemon'?(+d.hp||0)+' PS':d.kind==='energy'?'Energia':(SUBPT[d.sub]||'Item')}</span></button>`}).join('');
@@ -1119,8 +1163,8 @@ async function editCard(key){const d=DB[key]||{},ab=d.ability||{},k=d.kind||'pok
   return{...im,kind,provides:q('f-pr').value,basic:q('f-bs').checked,text:q('f-tx').value}};
  const vis=m=>{const k=m.querySelector('#f-kind').value;m.querySelectorAll('[data-g]').forEach(g=>g.hidden=!g.dataset.g.split(' ').includes(k))};
  const r=await modal(d.name||'Carta',body,[{label:'Salvar',cls:'pri',val:rd},{label:'Escolher outra versão da carta',val:'ver'},{label:'Buscar de novo na base',val:'re'},{label:'Cancelar',val:null,cls:'ghost'}],{lock:true,init:m=>{vis(m);m.querySelector('#f-kind').onchange=()=>vis(m)}});
- if(r==='ver'){const e=[...ENT[0],...ENT[1]].find(x=>x.key===key);if(e){const x=await pickVersion(e);if(x){if(isBasicE(e.name)&&x.kind==='energy'){x.basic=true;x.provides=eType(e.name)}DB[key]={...x,src:'manual'};saveDB();status(`${e.name}: versão salva.`);analyze()}}return}
- if(r==='re'){const e=[...ENT[0],...ENT[1]].find(x=>x.key===key);if(e){status(`Buscando ${e.name}…`);const x=(await dexFind(e))||(await ptFind(e));if(x){DB[key]=x;saveDB();status(`${e.name} atualizada (${x.api}).`)}else status(`${e.name} não foi encontrada nas bases.`);analyze()}return}
+ if(r==='ver'){const e=[...ENT[0],...ENT[1],...VENT].find(x=>x.key===key);if(e){const x=await pickVersion(e);if(x){if(isBasicE(e.name)&&x.kind==='energy'){x.basic=true;x.provides=eType(e.name)}DB[key]={...x,src:'manual'};saveDB();status(`${e.name}: versão salva.`);analyze()}}return}
+ if(r==='re'){const e=[...ENT[0],...ENT[1],...VENT].find(x=>x.key===key);if(e){status(`Buscando ${e.name}…`);const x=(await dexFind(e))||(await ptFind(e));if(x){DB[key]=x;saveDB();status(`${e.name} atualizada (${x.api}).`)}else status(`${e.name} não foi encontrada nas bases.`);analyze()}return}
  if(r){DB[key]={...r,name:d.name,src:'manual'};saveDB();analyze()}}
 $('#cards').onclick=e=>{const b=e.target.closest('[data-k]');if(b)editCard(b.dataset.k)};
 $('#lkb').onclick=()=>lookup(false);
@@ -1129,17 +1173,61 @@ $('#playb').onclick=async()=>{let all=analyze();if(all.some(e=>DB[e.key].guess||
  if(bad[0].length||bad[1].length){const ls=(t,b)=>b.length?`<p><b>${t}:</b> ${b.map(e=>`${e.n} ${esc(e.name)} (${esc(DB[e.key].reg)})`).join(', ')}</p>`:'';
   const v=await modal('Cartas fora do Standard',`<p>Cartas com regulação G ou anterior não são válidas no Standard.</p>${ls('Seu deck',bad[0])}${ls('Deck do robô',bad[1])}<p class="hint">Se o deck usa uma reimpressão mais nova, coloque a coleção e o número dela na lista.</p>`,[{label:'Jogar mesmo assim (treino livre)',val:1},{label:'Voltar e ajustar',val:null,cls:'pri'}]);if(!v)return}
  startGame()};
-document.querySelectorAll('[data-clear]').forEach(b=>b.onclick=()=>{$('#'+b.dataset.clear).value='';analyze()});
-document.querySelectorAll('input[type=file][data-t]').forEach(inp=>inp.onchange=async()=>{const f=inp.files[0];if(f){$('#'+inp.dataset.t).value=await f.text();analyze()}inp.value=''});
-let anT;['d0','d1'].forEach(id=>$('#'+id).addEventListener('input',()=>{clearTimeout(anT);anT=setTimeout(analyze,600)}));
 $('#bkc').onclick=async()=>{const t=JSON.stringify(DB);$('#bk').value=t;try{await navigator.clipboard.writeText(t);$('#bkc').textContent='Copiado!'}catch(e){$('#bkc').textContent='Selecione e copie do campo'}};
 $('#bkl').onclick=()=>{try{const o=JSON.parse($('#bk').value);if(o&&typeof o==='object'){Object.assign(DB,o);saveDB();analyze();$('#bkl').textContent='Carregado!'}}catch(e){$('#bkl').textContent='JSON inválido'}};
 $('#bkx').onclick=async()=>{if(await modal('Apagar dados?','<p>Todos os dados de cartas salvos neste navegador serão apagados.</p>',[{label:'Apagar',val:1,cls:'red'},{label:'Cancelar',val:null,cls:'ghost'}])){DB={};saveDB();analyze()}};
 
-const saved=LS.get('ptcg-decks',null);
-$('#d0').value=saved&&saved[0]?saved[0]:SAMPLE[0];$('#d1').value=saved&&saved[1]?saved[1]:SAMPLE[1];
-if(saved)$('#samp').textContent='Suas últimas listas foram restauradas.';
-analyze();
+/* ---------- baralhos salvos ---------- */
+let DECKS=LS.get('ptcg-decklists',null),ACT=LS.get('ptcg-active',null),VIEW='home',CUR=null,TAB='pokemon',VENT=[];
+if(!DECKS){const old=LS.get('ptcg-decks',null);DECKS=old?[{id:'k1',name:'Meu baralho',list:old[0]||SAMPLE[0]},{id:'k2',name:'Baralho do robô',list:old[1]||SAMPLE[1]}]:[{id:'k1',name:'Pikachu ex (exemplo)',list:SAMPLE[0]},{id:'k2',name:'Charizard ex (exemplo)',list:SAMPLE[1]}]}
+const saveDecks=()=>{LS.set('ptcg-decklists',DECKS);LS.set('ptcg-active',ACT)};
+const deckOf=id=>DECKS.find(d=>d.id===id);
+if(!ACT||!deckOf(ACT.me))ACT={me:DECKS[0]&&DECKS[0].id,bot:(DECKS[1]||DECKS[0]||{}).id};if(!deckOf(ACT.bot))ACT.bot=ACT.me;saveDecks();
+function syncActive(){$('#d0').value=(deckOf(ACT.me)||{}).list||'';$('#d1').value=(deckOf(ACT.bot)||{}).list||'';analyze()}
+function deckInfo(dk){const ents=parseList(dk.list);ensure(ents);const n=ents.reduce((a,e)=>a+e.n,0),bad=illegal(ents).reduce((a,e)=>a+e.n,0),basics=ents.some(e=>isBasic(DB[e.key]));
+ const cover=ents.map(e=>DB[e.key]).filter(d=>d&&d.kind==='pokemon').sort((a,b)=>(b.ex?2:0)+(b.stage==='Stage 2'?1:0)-((a.ex?2:0)+(a.stage==='Stage 2'?1:0)))[0];
+ const ok=n===60&&basics&&!bad;return{ents,n,bad,basics,ok,cover,why:n!==60?`${n}/60 cartas`:!basics?'sem Pokémon Básico':bad?`${bad} fora do Standard`:'válido'}}
+function boxHTML(inf){const d=inf.cover,c=d?(TY[d.type]||TY.C)[1]:'#2f86d1';return`<span class="box" style="--c1:${c};--c2:color-mix(in srgb,${c} 55%,#000)">${d&&d.img?`<img src="${esc(d.img)}" alt="" loading="lazy" onerror="this.remove()">`:''}</span>`}
+function go(v){VIEW=v;for(const[k,id]of[['home','#vHome'],['decks','#vDecks'],['deck','#vDeck'],['imp','#vImp']])$(id).hidden=k!==v;window.scrollTo(0,0);
+ if(v==='home')renderHome();else if(v==='decks')renderDecks();else if(v==='deck')renderDeck();else if(v==='imp'){$('#impn').value='';$('#impt').value='';$('#impc').textContent=''}}
+function renderHome(){for(const[i,id,who]of[[0,ACT.me,'Seu baralho'],[1,ACT.bot,'Robô']]){const dk=deckOf(id),el=$('#slot'+i);if(!dk){el.innerHTML=`<small>${who}</small><b>Escolher baralho</b>`;continue}
+  const inf=deckInfo(dk);el.innerHTML=`<small>${who}</small>${boxHTML(inf)}<b>${esc(dk.name)}</b><span class="meta">${inf.ok?'✓ válido':esc(inf.why)}</span>`}}
+function renderDecks(){$('#dgrid').innerHTML=`<button type="button" class="dtile new" data-go="imp"><i>+</i>Importar baralho</button>`+DECKS.map(dk=>{const inf=deckInfo(dk);
+  return`<button type="button" class="dtile${dk.id===ACT.me?' on':''}" data-deck="${esc(dk.id)}">${dk.id===ACT.me?'<span class="tag">Seu</span>':''}${dk.id===ACT.bot?'<span class="tag r">Robô</span>':''}${boxHTML(inf)}<b>${esc(dk.name)}</b><span class="meta">${inf.ok?'60/60 · válido':esc(inf.why)}</span></button>`}).join('')}
+const tabOf=d=>d.kind==='trainer'?'trainer':d.kind==='energy'?'energy':'pokemon';
+function renderDeck(){const dk=deckOf(CUR);if(!dk)return go('decks');const inf=deckInfo(dk);VENT=inf.ents;
+ $('#dname').textContent=dk.name;$('#dmeta').textContent=`${inf.ok?'60/60 cartas · válido no Standard':inf.n!==60?inf.why:inf.n+'/60 cartas · '+inf.why}${dk.id===ACT.me?' · seu baralho':''}${dk.id===ACT.bot?' · baralho do robô':''}`;
+ const cnt=t=>inf.ents.filter(e=>tabOf(DB[e.key])===t).reduce((a,e)=>a+e.n,0);
+ $('#dtabs').innerHTML=[['pokemon','Pokémon'],['trainer','Treinadores'],['energy','Energia']].map(([k,l])=>`<button type="button" data-tab="${k}" class="${TAB===k?'on':''}">${l}<b>${cnt(k)}</b></button>`).join('');
+ $('#dcards').innerHTML=inf.ents.filter(e=>tabOf(DB[e.key])===TAB).map(e=>{const d=DB[e.key];return`<button type="button" class="cg" data-k="${esc(e.key)}" aria-label="${esc(e.n+' '+e.name)}">${faceHTML({key:e.key,name:e.name})}${offStd(d)?'<span class="chip bad">Fora</span>':d.guess?'<span class="chip g">sem dados</span>':''}<span class="n">${e.n}</span></button>`}).join('')||'<p class="hint">Nenhuma carta nesta categoria.</p>';
+ const gs=inf.ents.filter(e=>DB[e.key].guess||!DB[e.key].img).length;
+ $('#dacts').innerHTML=`<button type="button" data-a="me" class="${dk.id===ACT.me?'':'pri'}" ${dk.id===ACT.me?'disabled':''}>${dk.id===ACT.me?'✓ Seu baralho':'Usar como meu baralho'}</button><button type="button" data-a="bot" ${dk.id===ACT.bot?'disabled':''}>${dk.id===ACT.bot?'✓ Baralho do robô':'Usar para o robô'}</button>
+  <button type="button" data-a="look">${gs?`Buscar cartas e imagens (${gs})`:'Atualizar cartas e imagens'}</button><button type="button" data-a="edit">Editar lista</button><button type="button" data-a="ren">Renomear</button><button type="button" data-a="del" class="ghost">Excluir</button>`}
+async function deckMenu(id){const dk=deckOf(id);if(!dk)return;const inf=deckInfo(dk);
+ const v=await modal(dk.name,`<p>${inf.n}/60 cartas · ${inf.ok?'válido no Standard':esc(inf.why)}</p>`,[{label:'Ver cartas',val:'view',cls:'pri'},{label:dk.id===ACT.me?'✓ Seu baralho':'Usar como meu baralho',val:'me',dis:dk.id===ACT.me},{label:dk.id===ACT.bot?'✓ Baralho do robô':'Usar para o robô',val:'bot',dis:dk.id===ACT.bot},{label:'Fechar',val:null,cls:'ghost'}]);
+ if(v==='view'){CUR=id;TAB='pokemon';go('deck')}else if(v)await deckAct(id,v)}
+async function deckAct(id,a){const dk=deckOf(id);if(!dk)return;
+ if(a==='me'||a==='bot'){ACT[a]=id;saveDecks();syncActive();status(a==='me'?`${dk.name} agora é o seu baralho.`:`${dk.name} agora é o baralho do robô.`)}
+ else if(a==='look'){await lookup(true,deckInfo(dk).ents)}
+ else if(a==='ren'){const n=await modal('Renomear baralho',`<input id="rn" value="${esc(dk.name)}" maxlength="40">`,[{label:'Salvar',cls:'pri',val:m=>m.querySelector('#rn').value.trim()},{label:'Cancelar',val:null,cls:'ghost'}],{lock:true});if(n){dk.name=n;saveDecks()}}
+ else if(a==='edit'){const t=await modal('Editar lista',`<textarea id="el" spellcheck="false">${esc(dk.list)}</textarea>`,[{label:'Salvar',cls:'pri',val:m=>m.querySelector('#el').value},{label:'Cancelar',val:null,cls:'ghost'}],{lock:true});if(t!==null&&t!==undefined){dk.list=t;saveDecks();syncActive();await lookup(false,deckInfo(dk).ents)}}
+ else if(a==='del'){if(DECKS.length<2){await info('Excluir','Mantenha pelo menos um baralho.');return}
+  if(!await modal('Excluir baralho?',`<p>${esc(dk.name)} será apagado deste navegador.</p>`,[{label:'Excluir',val:1,cls:'red'},{label:'Cancelar',val:null,cls:'ghost'}]))return;
+  DECKS=DECKS.filter(d=>d.id!==id);if(ACT.me===id)ACT.me=DECKS[0].id;if(ACT.bot===id)ACT.bot=DECKS[0].id;saveDecks();syncActive();go('decks');return}
+ if(VIEW==='deck')renderDeck();else if(VIEW==='decks')renderDecks();else renderHome()}
+$('#setup').addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
+ const dkb=e.target.closest('[data-deck]');if(dkb){deckMenu(dkb.dataset.deck);return}
+ const t=e.target.closest('[data-tab]');if(t){TAB=t.dataset.tab;renderDeck();return}
+ const c=e.target.closest('#dcards [data-k]');if(c){editCard(c.dataset.k).then(()=>{if(VIEW==='deck')renderDeck()});return}
+ const a=e.target.closest('#dacts [data-a]');if(a&&!a.disabled)deckAct(CUR,a.dataset.a)});
+const impCount=()=>{const n=parseList($('#impt').value).reduce((a,e)=>a+e.n,0);$('#impc').textContent=n?`${n} cartas`:''};
+$('#impt').addEventListener('input',impCount);
+$('#impf').onchange=async()=>{const f=$('#impf').files[0];if(f){$('#impt').value=await f.text();if(!$('#impn').value)$('#impn').value=f.name.replace(/\.txt$/i,'');impCount()}$('#impf').value=''};
+$('#imps').onclick=async()=>{const list=$('#impt').value.trim(),ents=parseList(list);if(!ents.length){await info('Importar','Cole a lista do baralho (ex.: "4 Pikachu ex SVI 63").');return}
+ const id='k'+Date.now().toString(36);DECKS.unshift({id,name:$('#impn').value.trim()||`Baralho ${DECKS.length+1}`,list});saveDecks();
+ if(await modal('Baralho salvo',`<p>Quer usar este baralho agora?</p>`,[{label:'Usar como meu baralho',val:1,cls:'pri'},{label:'Só salvar',val:0,cls:'ghost'}],{lock:true}))ACT.me=id;
+ saveDecks();syncActive();CUR=id;TAB='pokemon';go('deck');ensure(ents);await lookup(false,ents)};
+syncActive();go('home');
 }
 </script>
 </body></html>
